@@ -6,7 +6,6 @@ Un client non officiel pour parcourir le catalogue [Anime-Sama](https://anime-sa
 
 Le projet est écrit en Rust, avec un noyau partagé entre les différents clients. Il a été réalisé avec l’assistance de l’intelligence artificielle, puis vérifié et testé sur le projet et les plateformes disponibles. D’autres plateformes pourront être prises en charge ultérieurement.
 
-> Anime-Sama est indépendant de ce projet. Consultez toujours le site officiel pour vérifier les disponibilités et les droits associés au contenu.
 
 ## Aperçu
 
