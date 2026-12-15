@@ -6,7 +6,6 @@ An unofficial client for browsing the [Anime-Sama](https://anime-sama.tv/) catal
 
 The project is written in Rust, with a shared core used by the different clients. It was developed with AI assistance and reviewed and tested on the available project builds and platforms. Additional platforms may be supported in the future.
 
-> Anime-Sama is independent of this project. Always check the official website for content availability and applicable rights.
 
 ## Preview
 
