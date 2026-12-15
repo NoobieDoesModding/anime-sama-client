@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anime-Sama Client — Présentation et téléchargements</title>
+  <meta name="description" content="Découvrez le client non officiel Anime-Sama pour Windows, Linux, Android et iOS. Consultez les compatibilités, les téléchargements et les évolutions envisagées.">
+  <link rel="icon" href="assets/anime-sama-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.5 7.5-3 6-6 3 3-6z"/></symbol>
+    <symbol id="devices" viewBox="0 0 24 24"><path d="M10 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1M9 17v4M6 21h5"/><rect x="14" y="9" width="8" height="12" rx="1.5"/><path d="M18 18h.01"/></symbol>
+    <symbol id="gallery" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 14-4-4a2 2 0 0 0-3 0L4 20"/></symbol>
+    <symbol id="rocket" viewBox="0 0 24 24"><path d="M8 13C10 6 15 2 22 2c0 7-4 12-11 14zM8 13l-6-1 4-5h5m0 9 1 6 5-4v-5M6 16c-2 0-3.5 2-4 6 4-.5 6-2 6-4"/><circle cx="16" cy="8" r="1.5"/></symbol>
+    <symbol id="palette" viewBox="0 0 24 24"><path d="M12 22A10 10 0 1 1 22 12c0 3-2 4-5 4h-2c-2 0-2 1.5-1 3s0 3-2 3Z"/><path stroke-width="2.8" d="M6.5 12h.01M9 7.5h.01M14 6.8h.01M17.5 10.5h.01"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58l-.02-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.82 1.1.82 2.22l-.02 3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10m-4.5-17.5 9 5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.1"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.1 0c.2 1.5-.5 3-1.4 4.1-1 1.1-2.4 1.9-3.9 1.8-.2-1.5.6-3 1.5-4C14.3.8 15.9.1 17.1 0Zm4.2 17.4c-.5 1.4-.8 2-1.5 3.2-1 1.5-2.3 3.3-4 3.3-1.6 0-2-1-4-1s-2.5 1-4 1c-1.6 0-3-1.8-4-3.3C1.1 16.4.8 11.5 2.6 8.7 3.8 6.9 5.6 5.9 7.4 5.9c1.8 0 3 1 4.5 1 1.4 0 2.3-1 4.5-1 1.7 0 3.4.9 4.6 2.4-4.1 2.3-3.5 8 .3 9.1Z"/></symbol>
+  </svg>
+
+  <aside>
+    <a class="brand" href="#projet"><span><img src="assets/anime-sama-logo.png" alt=""></span>AnimeSama</a>
+    <nav aria-label="Navigation principale">
+      <a href="#projet" aria-current="location"><svg><use href="#compass"/></svg>Découvrir</a>
+      <a href="#plateformes"><svg><use href="#devices"/></svg>Plateformes</a>
+      <a href="#apercus"><svg><use href="#gallery"/></svg>Aperçus</a>
+      <a href="#avenir"><svg><use href="#rocket"/></svg>À venir</a>
+    </nav>
+    <button class="appearance" data-dialog="themes" aria-label="Apparence"><svg><use href="#palette"/></svg><span>Apparence</span></button>
+  </aside>
+
+  <main>
+    <section id="projet" aria-labelledby="titre">
+      <header>
+        <div class="page-title">Découvrir</div>
+        <a class="github button" href="https://github.com/NoobieDoesModding/anime-sama-client"><svg><use href="#github"/></svg>GitHub</a>
+      </header>
+      <div class="hero">
+        <div class="illustration" role="radiogroup" aria-label="Image de la bannière">
+          <label title="Frieren · saison 2">
+            <input type="radio" name="film" aria-label="Frieren · saison 2" checked>
+          </label>
+          <img src="assets/frieren-37.jpg" alt="Frieren et Fern derrière des volutes de magie" fetchpriority="high">
+          <label title="Jujutsu Kaisen · saison 3">
+            <input type="radio" name="film" aria-label="Jujutsu Kaisen · saison 3">
+          </label>
+          <img src="assets/jujutsu-kaisen-56.jpg" alt="Yuji Itadori dans une lumière dorée" fetchpriority="low">
+          <label title="Dan Da Dan · saison 2">
+            <input type="radio" name="film" aria-label="Dan Da Dan · saison 2">
+          </label>
+          <img src="assets/dandadan-19.jpg" alt="Okarun transformé, les yeux rouges derrière ses lunettes" fetchpriority="low">
+          <label title="Spy × Family · saison 3">
+            <input type="radio" name="film" aria-label="Spy × Family · saison 3">
+          </label>
+          <img src="assets/spy-family-46.jpg" alt="Anya Forger en uniforme, un sourire en coin" fetchpriority="low">
+          <label title="Le Château ambulant">
+            <input type="radio" name="film" aria-label="Le Château ambulant">
+          </label>
+          <img src="assets/howl005.jpg" alt="Sophie et Hauru dans le ciel" fetchpriority="low">
+          <label title="Le Voyage de Chihiro">
+            <input type="radio" name="film" aria-label="Le Voyage de Chihiro">
+          </label>
+          <img src="assets/chihiro045.jpg" alt="Chihiro aux côtés de Haku sous sa forme de dragon" fetchpriority="low">
+          <label title="Princesse Mononoké">
+            <input type="radio" name="film" aria-label="Princesse Mononoké">
+          </label>
+          <img src="assets/mononoke049.jpg" alt="San devant un ciel bleu parsemé de nuages" fetchpriority="low">
+          <label title="Kiki la petite sorcière">
+            <input type="radio" name="film" aria-label="Kiki la petite sorcière">
+          </label>
+          <img src="assets/majo044.jpg" alt="Kiki dans les rues de la ville" fetchpriority="low">
+        </div>
+        <div class="intro">
+          <a class="release" href="https://github.com/NoobieDoesModding/anime-sama-client/releases"><svg><use href="#box"/></svg>Release officielle 1 · À venir</a>
+          <h1 id="titre">Anime-Sama <span>Client</span></h1>
+          <p>Un client non officiel pour explorer Anime‑Sama, suivre vos séries et reprendre vos épisodes sur ordinateur ou mobile.</p>
+          <div class="actions">
+            <button class="button primary" data-dialog="telecharger"><svg><use href="#download"/></svg>Télécharger</button>
+            <a class="button secondary" href="#apercus"><svg><use href="#gallery"/></svg>Voir les aperçus</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="plateformes">
+      <div class="section-title">
+        <h2>Plateformes compatibles</h2>
+        <a href="https://github.com/NoobieDoesModding/anime-sama-client/releases">Toutes les versions</a>
+      </div>
+      <div class="platforms">
+        <button data-dialog="windows">
+          <svg class="os" viewBox="0 0 40 40" fill="#087ff0"><path d="M2 2h17v17H2zm19 0h17v17H21zM2 21h17v17H2zm19 0h17v17H21z"/></svg>
+          <span class="system">Windows<small>10 et 11 · x64</small></span>
+          <span class="status">Disponible</span><svg class="detail"><use href="#download"/></svg>
+        </button>
+        <button data-dialog="linux">
+          <img class="os" src="assets/linux.svg" alt="">
+          <span class="system">Linux<small>x86-64</small></span>
+          <span class="status">Disponible</span><svg class="detail"><use href="#download"/></svg>
+        </button>
+        <button data-dialog="android">
+          <svg class="os" viewBox="0 0 40 40" fill="#35ce83"><path d="M1 30a19.1 19.1 0 0 1 38 0Z"/><path d="m11 16-4-7m22 7 4-7" stroke="#35ce83" stroke-width="2" stroke-linecap="round"/><g fill="#183c37"><circle cx="11" cy="23" r="1.65"/><circle cx="29" cy="23" r="1.65"/></g></svg>
+          <span class="system">Android<small>6.0 et plus</small></span>
+          <span class="status">Disponible</span><svg class="detail"><use href="#download"/></svg>
+        </button>
+        <button data-dialog="ios">
+          <svg class="os"><use href="#apple"/></svg>
+          <span class="system">iOS<small>16+ · ARM64</small></span>
+          <span class="status">Fonctionnel</span><svg class="detail"><use href="#info"/></svg>
+        </button>
+      </div>
+      <button class="status experimental" data-dialog="windows">Windows 7 SP1 · expérimental</button>
+    </section>
+
+    <section id="apercus">
+      <div class="section-title">
+        <h2>Aperçus de l’application</h2>
+        <div class="controls">
+          <button aria-label="Aperçus précédents" data-shift="-1"><svg><use href="#prev"/></svg></button>
+          <button aria-label="Aperçus suivants" data-shift="1"><svg><use href="#next"/></svg></button>
+        </div>
+      </div>
+      <div class="gallery" aria-label="Captures de l’application">
+        <button><img src="assets/preview.png" alt="Accueil avec les titres à la une et les derniers épisodes"><span>Magazine</span></button>
+        <button><img src="assets/mosaic.png" alt="Catalogue avec grandes affiches"><span>Mosaïque</span></button>
+        <button><img src="assets/compact.png" alt="Catalogue avec une ligne par série"><span>Liste compacte</span></button>
+        <button><img src="assets/android-preview.png" alt="Accueil du client Android" loading="lazy"><span>Android</span></button>
+        <button><img src="assets/android-themes.png" alt="Choix des couleurs et thèmes sur Android" loading="lazy"><span>Thèmes Android</span></button>
+      </div>
+      <p class="about">Sur ordinateur, choisissez parmi trois présentations et retrouvez vos favoris et votre progression dans « Ma liste ». Le client de bureau et les applications mobiles partagent le même noyau en Rust. Vous pouvez aussi explorer le catalogue <a href="https://github.com/NoobieDoesModding/anime-sama-client#utiliser-lapplication-dans-le-terminal">depuis le terminal</a>.</p>
+    </section>
+
+    <section id="avenir">
+      <div class="section-title"><h2>À venir</h2></div>
+      <div class="future">
+        <article><svg><use href="#apple"/></svg><div><h3>macOS</h3><p>Une version native pour Mac est envisagée. Aucune date de sortie n’est annoncée.</p></div></article>
+        <article><svg><use href="#devices"/></svg><div><h3>Android et iOS</h3><p>Le projet vise à rendre le client compatible avec davantage de téléphones et de tablettes.</p></div></article>
+      </div>
+    </section>
+    <footer><span>Projet indépendant du <a href="https://anime-sama.tv/">site officiel Anime-Sama</a>.</span><a href="https://github.com/NoobieDoesModding/anime-sama-client"><svg><use href="#github"/></svg>NoobieDoesModding/anime-sama-client</a></footer>
+  </main>
+
+  <dialog id="themes" aria-labelledby="themes-title">
+    <h2 id="themes-title">Apparence</h2>
+    <p>Choisissez le thème du site.</p>
+    <div class="options">
+      <button data-theme="indigo">Indigo</button>
+      <button data-theme="minuit">Minuit</button>
+      <button data-theme="sakura">Sakura</button>
+    </div>
+  </dialog>
+  <dialog id="telecharger" aria-labelledby="download-title">
+    <h2 id="download-title">Télécharger le client</h2>
+    <p>La Release officielle 1 est en préparation. En attendant, vous pouvez télécharger la bêta 1 pour Windows, Linux et Android.</p>
+    <div class="options">
+      <button data-dialog="windows">Windows <small>10 et 11 · 7 SP1 expérimental</small></button>
+      <button data-dialog="linux">Linux <small>x86-64</small></button>
+      <button data-dialog="android">Android <small>6.0 et plus</small></button>
+      <button data-dialog="ios">iOS <small>16+ · Signature requise</small></button>
+    </div>
+  </dialog>
+  <dialog id="windows" aria-labelledby="win-title">
+    <h2 id="win-title">Windows · Bêta 1</h2>
+    <p>Extrayez le ZIP et lancez <code>anime-sama.exe</code>. Gardez <code>libmpv-2.dll</code> dans le même dossier. Un pilote compatible OpenGL est nécessaire.</p>
+    <div class="options"><a href="https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Beta-1/Anime-Sama-Windows-x64.zip">Windows 10 et 11 <small>ZIP · x64</small><svg><use href="#download"/></svg></a></div>
+    <h3>Windows 7 SP1 · expérimental</h3>
+    <p>La prise en charge de Windows 7 SP1 x64 reste expérimentale. Cette édition nécessite le runtime C universel de Microsoft.</p>
+    <div class="options"><a href="https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Beta-1/Anime-Sama-Windows-7-x64-experimental.zip">Windows 7 SP1 <small>ZIP · x64</small><svg><use href="#download"/></svg></a></div>
+  </dialog>
+  <dialog id="linux" aria-labelledby="linux-title">
+    <h2 id="linux-title">Linux · Bêta 1</h2>
+    <p>L’application de bureau nécessite OpenGL et libmpv. Elle a été testée sous Wayland. Dans le dossier de téléchargement, rendez le fichier exécutable avec <code>chmod +x anime-sama</code>, puis lancez <code>./anime-sama</code>.</p>
+    <div class="options"><a href="https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Beta-1/anime-sama">Télécharger <small>Exécutable · x86-64</small><svg><use href="#download"/></svg></a></div>
+  </dialog>
+  <dialog id="android" aria-labelledby="android-title">
+    <h2 id="android-title">Android · Bêta 1</h2>
+    <p>À partir d’Android 6.0, ouvrez le fichier APK sur votre appareil pour lancer l’installation. Cette version est distribuée en dehors du Play Store. Elle prend en charge ARM et x86 en 32 et 64 bits.</p>
+    <div class="options"><a href="https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Beta-1/Anime-Sama-Android.apk">Télécharger <small>APK · Android 6+</small><svg><use href="#download"/></svg></a></div>
+  </dialog>
+  <dialog id="ios" aria-labelledby="ios-title">
+    <h2 id="ios-title">iOS 16+</h2>
+    <p>Le client fonctionne sur iPhone et iPad ARM64 à partir d’iOS 16. Il propose une barre de navigation flottante et des vignettes.</p>
+    <p>Le fichier IPA n’est pas encore disponible sur GitHub. Avant l’installation, vous devez le signer avec un certificat Apple et un profil de provisionnement adapté.</p>
+    <div class="options"><a href="https://github.com/NoobieDoesModding/anime-sama-client/blob/main/ios/README.md">Documentation iOS <svg><use href="#github"/></svg></a></div>
+  </dialog>
+  <dialog id="lightbox" aria-labelledby="caption">
+    <img alt="">
+    <div class="controls">
+      <button aria-label="Capture précédente" data-shift="-1"><svg><use href="#prev"/></svg></button>
+      <strong id="caption" aria-live="polite"></strong>
+      <button aria-label="Capture suivante" data-shift="1"><svg><use href="#next"/></svg></button>
+    </div>
+  </dialog>
+  <template id="dismiss"><button class="close" aria-label="Fermer"><svg><use href="#close"/></svg></button></template>
+</body>
+</html>
