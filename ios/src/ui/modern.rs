@@ -1,0 +1,471 @@
+//! Single-window scene. The scene owns the window and UIKit retains its view
+//! hierarchy. The main-thread handles below are invalidated on disconnect.
+use super::*;
+use objc2::{
+    encode::{Encode, Encoding},
+    runtime::{AnyClass, AnyProtocol},
+};
+use std::cell::Cell;
+
+mod covers;
+const PREF: &str = "appearance.liquidGlass.v1";
+
+unsafe extern "C" {
+    fn UIAccessibilityIsReduceTransparencyEnabled() -> Bool;
+    static UIAccessibilityReduceTransparencyStatusDidChangeNotification: Id;
+}
+
+#[repr(C)]
+struct Insets(f64, f64, f64, f64);
+// SAFETY: UIEdgeInsets uses four CGFloat values in top/left/bottom/right order.
+unsafe impl Encode for Insets {
+    const ENCODING: Encoding = Encoding::Struct("UIEdgeInsets", &[Encoding::Double; 4]);
+}
+
+#[derive(Clone, Copy)]
+struct Chrome {
+    title: Id,
+    back: Id,
+    dock: Id,
+    buttons: [Id; 3],
+    search: Id,
+}
+
+thread_local! {
+    static VIEWS:Cell<Option<Chrome>>=const{ Cell::new(None) };
+}
+
+// Dynamic lookup is essential: the same executable also runs on iOS 16–18.
+fn glass_class() -> Option<&'static AnyClass> {
+    AnyClass::get(c"UIGlassEffect")
+}
+fn current() -> Material {
+    unsafe {
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let value: Id = msg_send![defaults,objectForKey:ns(PREF)];
+        let choice = (!value.is_null()).then(|| {
+            let flag: Bool = msg_send![value, boolValue];
+            flag.as_bool()
+        });
+        material(
+            glass_class().is_some(),
+            choice,
+            UIAccessibilityIsReduceTransparencyEnabled().as_bool(),
+        )
+    }
+}
+
+fn apply() {
+    let Some(views) = VIEWS.get() else { return };
+    let dock = views.dock;
+    unsafe {
+        // UIGlassEffectStyleRegular = 0. The effect belongs to the navigation
+        // surface only. No translucent overlay runs over AVPlayer.
+        if current() == Material::Glass
+            && let Some(glass) = glass_class()
+        {
+            let clear: Id = msg_send![class!(UIColor), clearColor];
+            let effect: Id = msg_send![glass,effectWithStyle:0isize];
+            let _: () = msg_send![dock,setBackgroundColor:clear];
+            let _: () = msg_send![dock,setEffect:effect];
+        } else {
+            let color: Id = msg_send![class!(UIColor), secondarySystemBackgroundColor];
+            let _: () = msg_send![dock,setEffect:null_mut::<AnyObject>()];
+            let _: () = msg_send![dock,setBackgroundColor:color];
+        }
+    }
+}
+
+extern "C-unwind" fn toggle(_: Id, _: Sel, sender: Id) {
+    unsafe {
+        let on: Bool = msg_send![sender, isOn];
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let _: () = msg_send![defaults,setBool:on,forKey:ns(PREF)];
+    }
+    apply();
+}
+extern "C-unwind" fn accessibility(vc: Id, _: Sel, _: Id) {
+    if APP.with_borrow(|a| a.controller != vc) {
+        return;
+    }
+    apply();
+    if is_settings() {
+        render();
+    }
+}
+pub(super) fn is_settings() -> bool {
+    APP.with_borrow(|a| {
+        matches!(
+            a.pages.last().and_then(|p| p.1.first()),
+            Some(Row(_, _, Action::Appearance))
+        )
+    })
+}
+extern "C-unwind" fn settings(_: Id, _: Sel, _: Id) {
+    if is_settings() {
+        return;
+    }
+    APP.with_borrow_mut(|a| {
+        a.generation += 1;
+        a.busy = false;
+        a.pages.push(Page(
+            "Réglages".into(),
+            vec![Row(
+                "Liquid Glass".into(),
+                String::new(),
+                Action::Appearance,
+            )],
+        ));
+    });
+    render();
+    top();
+}
+extern "C-unwind" fn home(_: Id, _: Sel, _: Id) {
+    APP.with_borrow_mut(|a| a.pages.clear());
+    perform(Action::Home);
+}
+extern "C-unwind" fn list(vc: Id, cmd: Sel, sender: Id) {
+    saved(vc, cmd, sender);
+    top();
+}
+
+pub(super) fn update(title: &str) {
+    let Some(v) = VIEWS.get() else { return };
+    let settings = is_settings();
+    let (depth, list) = APP.with_borrow(|a| {
+        (
+            a.pages.len(),
+            a.pages.last().is_some_and(|p| p.0 == "Ma liste"),
+        )
+    });
+    unsafe {
+        let _: () = msg_send![v.title,setText:ns(title)];
+        let _: () = msg_send![v.back,setHidden:Bool::new(depth<2)];
+        let table: Id = msg_send![APP.with_borrow(|a| a.controller), tableView];
+        let old: Id = msg_send![table, tableHeaderView];
+        let header = if settings { null_mut() } else { v.search };
+        if header != old {
+            let _: () = msg_send![table,setTableHeaderView:header];
+        }
+        let _: Bool = msg_send![v.search, resignFirstResponder];
+        let selected = if settings {
+            2
+        } else if list {
+            1
+        } else {
+            0
+        };
+        for (i, b) in v.buttons.into_iter().enumerate() {
+            let tint: Id = if i == selected {
+                msg_send![class!(UIColor), systemIndigoColor]
+            } else {
+                msg_send![class!(UIColor), secondaryLabelColor]
+            };
+            let _: () = msg_send![b,setTintColor:tint];
+            let _: () = msg_send![b,setAccessibilityTraits:if i==selected{1u64 | (1<<3)}else{1u64}];
+        }
+    }
+}
+pub(super) fn top() {
+    let vc = APP.with_borrow(|a| a.controller);
+    unsafe {
+        let table: Id = msg_send![vc, tableView];
+        let rect = Rect {
+            x: 0.,
+            y: 0.,
+            width: 1.,
+            height: 1.,
+        };
+        let _: () = msg_send![table,scrollRectToVisible:rect,animated:Bool::NO];
+    }
+}
+
+pub(super) fn settings_cell(table: Id) -> Id {
+    let mode = current();
+    let hint = match mode {
+        Material::Unsupported => "Le verre natif nécessite iOS 26 ou plus récent.",
+        Material::Reduced => "Fond opaque imposé par « Réduire la transparence » dans iOS.",
+        _ => "Appliquer le verre à la barre de navigation.",
+    };
+    unsafe {
+        let c = make_cell(table, "settings");
+        let config: Id = msg_send![c, defaultContentConfiguration];
+        let _: () = msg_send![config,setText:ns("Liquid Glass")];
+        let _: () = msg_send![config,setSecondaryText:ns(hint)];
+        let _: () = msg_send![c,setContentConfiguration:config];
+        let _: () = msg_send![c,setSelectionStyle:0isize];
+        let control: Id = msg_send![class!(UISwitch), new];
+        let _: () = msg_send![control,setOn:Bool::new(mode==Material::Glass)];
+        let _: () = msg_send![control,setEnabled:Bool::new(matches!(mode,Material::Glass|Material::Opaque))];
+        let _: () = msg_send![control,setAccessibilityLabel:ns("Liquid Glass")];
+        let vc = APP.with_borrow(|a| a.controller);
+        let _: () =
+            msg_send![control,addTarget:vc,action:sel!(toggleGlass:),forControlEvents:4096usize];
+        let _: () = msg_send![c,setAccessoryView:control];
+        let _: () = msg_send![control, release];
+        c
+    }
+}
+fn make_cell(table: Id, key: &str) -> Id {
+    unsafe {
+        let name = ns(key);
+        let reusable: Id = msg_send![table,dequeueReusableCellWithIdentifier:name];
+        if !reusable.is_null() {
+            return reusable;
+        }
+        let alloc: Id = msg_send![class!(UITableViewCell), alloc];
+        let c: Id = msg_send![alloc,initWithStyle:3isize,reuseIdentifier:name];
+        msg_send![c, autorelease]
+    }
+}
+pub(super) fn row(table: Id, i: usize, title: &str, hint: &str, arrow: bool) -> Id {
+    unsafe {
+        let c = make_cell(table, "item");
+        let config: Id = msg_send![c, defaultContentConfiguration];
+        let _: () = msg_send![config,setText:ns(title)];
+        let _: () = msg_send![config,setSecondaryText:ns(hint)];
+        covers::configure(config, i);
+        let _: () = msg_send![c,setContentConfiguration:config];
+        let _: () = msg_send![c,setAccessoryType:if arrow{1isize}else{0isize}];
+        c
+    }
+}
+
+// UIKit retains the constraints when they become active.
+macro_rules! anchor {
+    ($view:expr,$attr:ident) => {{
+        let a: Id = msg_send![$view, $attr];
+        a
+    }};
+}
+fn pin(a: Id, b: Id, offset: f64) {
+    unsafe {
+        let c: Id = msg_send![a,constraintEqualToAnchor:b,constant:offset];
+        let _: () = msg_send![c,setActive:Bool::YES];
+    }
+}
+fn size(anchor: Id, value: f64) {
+    unsafe {
+        let c: Id = msg_send![anchor,constraintEqualToConstant:value];
+        let _: () = msg_send![c,setActive:Bool::YES];
+    }
+}
+fn add(parent: Id, child: Id) {
+    unsafe {
+        let _: () = msg_send![child,setTranslatesAutoresizingMaskIntoConstraints:Bool::NO];
+        let _: () = msg_send![parent,addSubview:child];
+    }
+}
+fn button(vc: Id, name: &str, symbol: &str, action: Sel) -> Id {
+    unsafe {
+        let b: Id = msg_send![class!(UIButton),buttonWithType:1isize];
+        let icon: Id = msg_send![class!(UIImage),systemImageNamed:ns(symbol)];
+        let config: Id = msg_send![class!(UIButtonConfiguration), plainButtonConfiguration];
+        let _: () = msg_send![config,setImage:icon];
+        if name != "Retour" {
+            let _: () = msg_send![config,setTitle:ns(name)];
+            let _: () = msg_send![config,setImagePlacement:1usize];
+            let _: () = msg_send![config,setImagePadding:2f64];
+            let _: () = msg_send![config,setButtonSize:2isize];
+            let _: () = msg_send![config,setContentInsets:Directional(2.,2.,2.,2.)];
+        }
+        let _: () = msg_send![b,setConfiguration:config];
+        let _: () = msg_send![b,setAccessibilityLabel:ns(name)];
+        let _: () = msg_send![b,addTarget:vc,action:action,forControlEvents:64usize];
+        b
+    }
+}
+
+#[repr(C)]
+struct Directional(f64, f64, f64, f64);
+// SAFETY: NSDirectionalEdgeInsets is a homogeneous CGFloat aggregate.
+unsafe impl Encode for Directional {
+    const ENCODING: Encoding = Encoding::Struct("NSDirectionalEdgeInsets", &[Encoding::Double; 4]);
+}
+
+fn layout(root: Id, vc: Id) -> Chrome {
+    unsafe {
+        let view: Id = msg_send![root, view];
+        let bg: Id = msg_send![class!(UIColor), systemGroupedBackgroundColor];
+        let _: () = msg_send![view,setBackgroundColor:bg];
+        let safe: Id = msg_send![view, safeAreaLayoutGuide];
+        let header: Id = msg_send![class!(UIStackView), new];
+        let back = button(vc, "Retour", "chevron.left", sel!(back:));
+        let title: Id = msg_send![class!(UILabel), new];
+        let font: Id = msg_send![class!(UIFont),boldSystemFontOfSize:26f64];
+        let _: () = msg_send![title,setFont:font];
+        let _: () = msg_send![header,addArrangedSubview:back];
+        let _: () = msg_send![header,addArrangedSubview:title];
+        let _: () = msg_send![header,setSpacing:4f64];
+        size(anchor!(back, widthAnchor), 44.);
+        add(view, header);
+        pin(anchor!(header, topAnchor), anchor!(safe, topAnchor), 4.);
+        pin(
+            anchor!(header, leadingAnchor),
+            anchor!(safe, leadingAnchor),
+            18.,
+        );
+        pin(
+            anchor!(header, trailingAnchor),
+            anchor!(safe, trailingAnchor),
+            -18.,
+        );
+        size(anchor!(header, heightAnchor), 48.);
+        let _: () = msg_send![root,addChildViewController:vc];
+        let table: Id = msg_send![vc, tableView];
+        add(view, table);
+        pin(anchor!(table, topAnchor), anchor!(header, bottomAnchor), 0.);
+        pin(
+            anchor!(table, leadingAnchor),
+            anchor!(safe, leadingAnchor),
+            0.,
+        );
+        pin(
+            anchor!(table, trailingAnchor),
+            anchor!(safe, trailingAnchor),
+            0.,
+        );
+        pin(
+            anchor!(table, bottomAnchor),
+            anchor!(view, bottomAnchor),
+            0.,
+        );
+        let _: () = msg_send![table,setContentInset:Insets(0.,0.,90.,0.)];
+        let _: () = msg_send![table,setKeyboardDismissMode:1isize];
+        let _: () = msg_send![table,setRowHeight:-1f64];
+        let _: () = msg_send![table,setEstimatedRowHeight:76f64];
+        let _: () = msg_send![vc,didMoveToParentViewController:root];
+        let search: Id = msg_send![class!(UISearchBar), new];
+        let _: () = msg_send![search,setSearchBarStyle:2isize];
+        let _: () = msg_send![search,setPlaceholder:ns("Rechercher un anime")];
+        let _: () = msg_send![search,setDelegate:vc];
+        let _: () = msg_send![search, sizeToFit];
+
+        let dock: Id = msg_send![class!(UIVisualEffectView), new];
+        add(view, dock);
+        pin(
+            anchor!(dock, centerXAnchor),
+            anchor!(safe, centerXAnchor),
+            0.,
+        );
+        pin(
+            anchor!(dock, bottomAnchor),
+            anchor!(safe, bottomAnchor),
+            -10.,
+        );
+        size(anchor!(dock, heightAnchor), 68.);
+        let width = anchor!(dock, widthAnchor);
+        let limit: Id = msg_send![width,constraintLessThanOrEqualToConstant:380f64];
+        let _: () = msg_send![limit,setActive:Bool::YES];
+        let fit: Id =
+            msg_send![width,constraintEqualToAnchor:anchor!(safe,widthAnchor),constant:-28f64];
+        let _: () = msg_send![fit,setPriority:999f32];
+        let _: () = msg_send![fit,setActive:Bool::YES];
+        let layer: Id = msg_send![dock, layer];
+        let _: () = msg_send![layer,setCornerRadius:34f64];
+        let _: () = msg_send![dock,setClipsToBounds:Bool::YES];
+        let content: Id = msg_send![dock, contentView];
+        let stack: Id = msg_send![class!(UIStackView), new];
+        add(content, stack);
+        let _: () = msg_send![stack,setDistribution:1isize];
+        pin(anchor!(stack, topAnchor), anchor!(content, topAnchor), 2.);
+        pin(
+            anchor!(stack, bottomAnchor),
+            anchor!(content, bottomAnchor),
+            -2.,
+        );
+        pin(
+            anchor!(stack, leadingAnchor),
+            anchor!(content, leadingAnchor),
+            6.,
+        );
+        pin(
+            anchor!(stack, trailingAnchor),
+            anchor!(content, trailingAnchor),
+            -6.,
+        );
+        let buttons = [
+            button(vc, "Accueil", "house.fill", sel!(home:)),
+            button(vc, "Ma liste", "bookmark.fill", sel!(list:)),
+            button(vc, "Réglages", "gearshape.fill", sel!(settings:)),
+        ];
+        for b in buttons {
+            let _: () = msg_send![stack,addArrangedSubview:b];
+        }
+        for v in [header, title, dock, stack] {
+            let _: () = msg_send![v, release];
+        }
+        Chrome {
+            title,
+            back,
+            dock,
+            buttons,
+            search,
+        }
+    }
+}
+
+extern "C-unwind" fn connect(_: Id, _: Sel, scene: Id, _: Id, _: Id) {
+    unsafe {
+        let alloc: Id = msg_send![class!(UIWindow), alloc];
+        let win: Id = msg_send![alloc,initWithWindowScene:scene];
+        let root: Id = msg_send![class!(UIViewController), new];
+        let alloc: Id = msg_send![class!(AnimeTable), alloc];
+        let vc: Id = msg_send![alloc,initWithStyle:2isize];
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let raw: Id = msg_send![defaults,stringForKey:ns("saved.v1")];
+        let saved = serde_json::from_str(&text(raw)).unwrap_or_default();
+        APP.with_borrow_mut(|a| {
+            a.window = win;
+            a.controller = vc;
+            a.saved = saved;
+        });
+        VIEWS.set(Some(layout(root, vc)));
+        let center: Id = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let _: () = msg_send![center,addObserver:vc,selector:sel!(transparencyChanged:),name:UIAccessibilityReduceTransparencyStatusDidChangeNotification,object:null_mut::<AnyObject>()];
+        let _: () = msg_send![win,setRootViewController:root];
+        let _: () = msg_send![root, release];
+        let _: () = msg_send![vc, release];
+        apply();
+        let _: () = msg_send![win, makeKeyAndVisible];
+    }
+    perform(Action::Home);
+}
+extern "C-unwind" fn disconnect(_: Id, _: Sel, _: Id) {
+    let (win, vc) = APP.with_borrow_mut(|a| {
+        a.generation += 1;
+        a.pages.clear();
+        (
+            std::mem::take(&mut a.window),
+            std::mem::take(&mut a.controller),
+        )
+    });
+    unsafe {
+        let center: Id = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let _: () = msg_send![center,removeObserver:vc];
+        if let Some(chrome) = VIEWS.take() {
+            let _: () = msg_send![chrome.search, release];
+        }
+        let _: () = msg_send![win, release];
+    }
+}
+pub(super) fn register(table: &mut ClassBuilder) {
+    // Selectors and signatures match UIControl, NSNotificationCenter and
+    // UIWindowSceneDelegate. Scene creation is configured in Info-modern.plist.
+    unsafe {
+        table.add_method(sel!(home:), home as Cmd);
+        table.add_method(sel!(list:), list as Cmd);
+        table.add_method(sel!(settings:), settings as Cmd);
+        table.add_method(sel!(toggleGlass:), toggle as Cmd);
+        table.add_method(sel!(transparencyChanged:), accessibility as Cmd);
+        let mut scene = ClassBuilder::new(c"AnimeScene", class!(UIResponder)).unwrap();
+        scene.add_protocol(AnyProtocol::get(c"UIWindowSceneDelegate").unwrap());
+        scene.add_method(sel!(window), window as extern "C-unwind" fn(Id, Sel) -> Id);
+        scene.add_method(
+            sel!(scene:willConnectToSession:options:),
+            connect as extern "C-unwind" fn(Id, Sel, Id, Id, Id),
+        );
+        scene.add_method(sel!(sceneDidDisconnect:), disconnect as Cmd);
+        scene.register();
+    }
+}

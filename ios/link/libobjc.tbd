@@ -1,0 +1,18 @@
+--- !tapi-tbd-v3
+archs: [ arm64 ]
+platform: ios
+install-name: /usr/lib/libobjc.A.dylib
+exports:
+  - archs: [ arm64 ]
+    symbols: [ _class_addMethod,
+               _class_addProtocol,
+               _objc_getProtocol,
+               _objc_allocateClassPair,
+               _objc_autoreleasePoolPop,
+               _objc_autoreleasePoolPush,
+               _objc_getClass,
+               _objc_msgSend,
+               _objc_registerClassPair,
+               _sel_getName,
+               _sel_registerName ]
+...

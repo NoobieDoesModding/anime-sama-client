@@ -1,0 +1,8 @@
+--- !tapi-tbd-v3
+archs: [ arm64 ]
+platform: ios
+install-name: /System/Library/Frameworks/UIKit.framework/UIKit
+exports:
+  - archs: [ arm64 ]
+    symbols: [ _UIApplicationMain, _UIAccessibilityIsReduceTransparencyEnabled, _UIAccessibilityReduceTransparencyStatusDidChangeNotification ]
+...

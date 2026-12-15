@@ -1,0 +1,15 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F7FC</item>
+        <item name="android:colorAccent">#4E40E2</item>
+        <item name="android:statusBarColor">#F6F7FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#1B1D37</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="Cinema" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorAccent">#DDFF70</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

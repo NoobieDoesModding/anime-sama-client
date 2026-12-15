@@ -1,0 +1,179 @@
+package fr.animesama.mobile;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+abstract class Screen extends Activity {
+    static final int MATCH = -1, WRAP = -2;
+    static final int BG = 0xfff6f7fc, INK = 0xff1b1d37, MUTED = 0xff606584;
+    static final int WHITE = 0xffffffff, PANEL = 0xffe6e9f6, ACCENT = 0xff4e40e2, LIME = 0xffddff70;
+    private static Typeface bold, condensed;
+    private int generation;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (bold == null) {
+            bold = Typeface.createFromAsset(getAssets(), "Lato-Bold.ttf");
+            condensed = Typeface.createFromAsset(getAssets(), "bebas/BebasNeue-Regular.ttf");
+        }
+    }
+
+    void content(View root) {
+        root.setBackgroundColor(BG);
+        // API 35+ lays out even non-fullscreen activities behind system bars.
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets edges = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return insets;
+            });
+        }
+        setContentView(root);
+    }
+
+    boolean gone() { return isFinishing() || isDestroyed(); }
+    void cancelLoad() { generation++; }
+    void load(String input, Api.Result callback) {
+        int id = ++generation;
+        Api.load(input, (data, error) -> {
+            if (!gone() && id == generation) callback.accept(data, error);
+        });
+    }
+
+    int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    int width() { return getResources().getConfiguration().screenWidthDp; }
+    LinearLayout.LayoutParams size(int w, int h) {
+        return new LinearLayout.LayoutParams(w < 0 ? w : dp(w), h < 0 ? h : dp(h));
+    }
+    LinearLayout.LayoutParams share(int h) {
+        return new LinearLayout.LayoutParams(0, h < 0 ? h : dp(h), 1);
+    }
+    LinearLayout box(boolean horizontal) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(horizontal ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        if (horizontal) l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+    void space(LinearLayout parent, int n) { parent.addView(new Space(this), size(n, n)); }
+    void pad(View v, int x, int y) { v.setPadding(dp(x), dp(y), dp(x), dp(y)); }
+    GradientDrawable rounded(int color, int radius) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(radius));
+        return bg;
+    }
+    void touch(View v, int color, int radius) {
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x27000030),
+                rounded(color, radius), rounded(WHITE, radius)));
+    }
+    TextView text(String value, int sp, int color, boolean strong) {
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextSize(sp);
+        v.setTextColor(color);
+        if (strong) v.setTypeface(bold);
+        v.setIncludeFontPadding(false);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        return v;
+    }
+    TextView display(String value, int sp) {
+        TextView v = text(value, sp, WHITE, true);
+        v.setTypeface(condensed);
+        return v;
+    }
+    void lines(TextView v, int count) {
+        v.setMaxLines(count);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+    }
+    Drawable icon(int res, int color, int n) {
+        Drawable d = getDrawable(res).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, dp(n), dp(n));
+        return d;
+    }
+    TextView button(String title, int bg, int fg, View.OnClickListener click) {
+        TextView v = text(title, 15, fg, true);
+        v.setGravity(Gravity.CENTER);
+        v.setMinHeight(dp(48));
+        touch(v, bg, 14);
+        pad(v, 12, 8);
+        v.setCompoundDrawablePadding(dp(6));
+        v.setOnClickListener(click);
+        v.setFocusable(true);
+        return v;
+    }
+    ImageView picture(int radius) {
+        ImageView v = new ImageView(this);
+        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v.setBackground(rounded(PANEL, radius));
+        v.setClipToOutline(true);
+        return v;
+    }
+    ImageView iconButton(int resource, String label, View.OnClickListener click) {
+        ImageView v = new ImageView(this);
+        v.setImageDrawable(icon(resource, INK, 24));
+        v.setContentDescription(label);
+        touch(v, WHITE, 24);
+        pad(v, 12, 12);
+        v.setOnClickListener(click);
+        v.setFocusable(true);
+        return v;
+    }
+    static String join(JSONArray items, String separator, int limit) {
+        StringBuilder answer = new StringBuilder();
+        if (items != null) for (int i = 0; i < Math.min(limit, items.length()); i++) {
+            if (i > 0) answer.append(separator);
+            answer.append(items.optString(i));
+        }
+        return answer.toString();
+    }
+    void openSite(String url) {
+        Uri uri = Uri.parse(url);
+        if (!"https".equals(uri.getScheme()) || !"anime-sama.tv".equals(uri.getHost())) return;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+        catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Aucun navigateur installé.", Toast.LENGTH_SHORT).show();
+        }
+    }
+    void detail(JSONObject title) {
+        startActivity(new Intent(this, DetailActivity.class).putExtra("title", title.toString()));
+    }
+    void message(LinearLayout parent, String error, Runnable retry) {
+        parent.removeAllViews();
+        TextView label = text(error, 16, MUTED, false);
+        label.setGravity(Gravity.CENTER);
+        pad(label, 12, 20);
+        parent.addView(label, size(MATCH, WRAP));
+        if (retry != null)
+            parent.addView(button("Réessayer", PANEL, ACCENT, v -> retry.run()), size(MATCH, WRAP));
+    }
+    void busy(LinearLayout parent) {
+        parent.removeAllViews();
+        ProgressBar spinner = new ProgressBar(this);
+        pad(spinner, 10, 10);
+        LinearLayout.LayoutParams lp = size(56, 56);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        parent.addView(spinner, lp);
+    }
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) Api.clearImages();
+    }
+}

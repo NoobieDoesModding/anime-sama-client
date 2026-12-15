@@ -1,0 +1,47 @@
+Anime-Sama · Client Rust non officiel
+
+Extrayez tout le ZIP dans un même dossier, puis ouvrez anime-sama.exe.
+Laissez libmpv-2.dll à côté de l'exécutable. Un pilote graphique avec
+prise en charge d'OpenGL et une connexion Internet sont nécessaires.
+
+Ctrl+K ouvre la recherche. Choisissez un titre, la saison, la langue et
+l'épisode, puis cliquez sur Lecture. Espace met en pause, F active le plein
+écran, M coupe le son et Échap permet de revenir en arrière.
+
+Ouvrez les paramètres avec la roue dentée ou Ctrl+virgule. Choisissez
+Magazine, Mosaïque ou Liste compacte, un thème et la langue des commandes
+(français ou anglais). Vous pouvez aussi couper les animations. Les choix
+sont enregistrés dans %LOCALAPPDATA%\anime-sama\settings.json.
+Le bouton Par défaut conserve votre liste.
+
+Le mode Auto privilégie Uqload puis Vidmoly selon les sources disponibles.
+Il vise 720p si possible. Après huit secondes de blocage, il tente un débit
+plus bas, puis un autre serveur, en demandant à reprendre au même instant.
+Les deux versions d'un épisode peuvent être légèrement décalées. Relancer
+permet de réessayer si les tentatives automatiques sont épuisées.
+Un serveur choisi manuellement reste le seul utilisé pour cet épisode.
+Éco demande le débit minimal et HD la meilleure qualité disponible.
+Auto et Éco limitent le rendu à 1280 × 720. Une source uniquement en 1080p
+exige toujours le décodage en 1080p. I affiche les statistiques.
+
+Le cache sur disque est facultatif. Il demande 60 secondes de préchargement
+au lieu de 20. Le fichier temporaire peut atteindre la taille de l'épisode.
+
+Le bouton Ajouter à ma liste ajoute le titre à votre liste. Les sauvegardes se
+trouvent dans le dossier suivant, accessible depuis l'Explorateur Windows.
+%LOCALAPPDATA%\anime-sama\watchlist
+
+Chaque modification crée un fichier JSON et une copie .bak. Pour protéger
+votre liste en cas de panne du disque, sauvegardez ce dossier sur un autre
+support. Fermez l'application avant de restaurer une copie.
+
+Sources du lecteur et des bibliothèques multimédias
+https://github.com/mpv-player/mpv
+https://github.com/FFmpeg/FFmpeg
+
+Ma liste regroupe la sélection, les statuts et l'historique par épisode.
+La progression est enregistrée toutes les 10 secondes de lecture et à la
+fermeture normale dans %LOCALAPPDATA%\anime-sama\library.sqlite3.
+Pour sauvegarder aussi votre progression, copiez le dossier anime-sama
+complet après avoir fermé le logiciel. La lecture automatique de l'épisode
+suivant se désactive dans les paramètres.
