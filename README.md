@@ -1,62 +1,55 @@
-# Anime-Sama
+# Anime-Sama Client
 
-**Langues : [Français](README.md) · [English](README.en.md)**
+**Français** · [English](README.en.md) · [Site du projet](https://noobiedoesmodding.github.io/anime-sama-client/) · [Notes de version](https://github.com/NoobieDoesModding/anime-sama-client/releases/tag/Release-1)
 
-Un client non officiel pour parcourir le catalogue [Anime-Sama](https://anime-sama.tv/) et regarder ses épisodes. Il propose une interface graphique sur ordinateur, des applications mobiles expérimentales, ainsi qu’un outil en ligne de commande.
+Anime-Sama Client est une application non officielle pour parcourir le catalogue [Anime-Sama](https://anime-sama.tv/), regarder des épisodes et retrouver ses favoris sans créer de compte. Les applications pour ordinateur et mobile partagent un noyau Rust, également accessible en ligne de commande et sous forme de bibliothèque.
 
-Le projet est écrit en Rust, avec un noyau partagé entre les différents clients. Il a été réalisé avec l’assistance de l’intelligence artificielle, puis vérifié et testé sur le projet et les plateformes disponibles. D’autres plateformes pourront être prises en charge ultérieurement.
+## Télécharger la version 1
 
-
-## Aperçu
-
-![Desktop client showing featured titles and the latest episodes](assets/preview.png)
-
-## Fonctionnalités
-
-- Parcourir le catalogue, les nouveautés et les titres à la une.
-- Rechercher une série par nom, même en saisissant une recherche vide pour afficher le catalogue.
-- Consulter les fiches, saisons, langues audio et épisodes.
-- Lire les épisodes dans un lecteur plein écran.
-- Basculer automatiquement entre les hébergeurs disponibles lorsque le flux principal est indisponible.
-- Choisir entre les modes Éco, Auto et HD selon la qualité souhaitée.
-- Reprendre la lecture après une coupure ou un passage en arrière-plan.
-- Sauvegarder une liste personnelle de favoris.
-- Suivre la progression, les statuts de visionnage et la dernière position de chaque épisode sur ordinateur.
-- Enchaîner automatiquement les épisodes, lorsque cette option est activée.
-- Utiliser trois présentations sur ordinateur : Magazine, Mosaïque et Liste compacte.
-- Personnaliser les thèmes, les animations et la langue de l’interface.
-- Ouvrir une fiche directement sur Anime-Sama depuis l’application.
-- Utiliser les fonctionnalités du catalogue depuis une bibliothèque Rust ou depuis le terminal.
-
-## Plateformes prises en charge
-
-| Plateforme | État | Téléchargement ou lancement |
+| Plateforme | Téléchargement | Installation |
 | --- | --- | --- |
-| Android 6 et plus | Application disponible | Compilation depuis les sources |
-| Windows 10 / 11 x64 | Application disponible | Compilation depuis les sources |
-| Windows 7 SP1 x64 | Édition expérimentale | Compilation depuis les sources |
-| Linux | Interface graphique et terminal | Compilation depuis les sources |
-| iOS 16+ | Prototype ARM64 | Compilation depuis les sources |
-| iOS 10+ | En développement | Problème audio connu |
+| Windows 10 et 11 x64 | [Archive ZIP](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-Windows-x64.zip) | Extrayez tous les fichiers dans un même dossier, puis lancez `anime-sama.exe`. |
+| Linux x86-64 | [Exécutable](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/anime-sama) | Installez libmpv, puis exécutez `chmod +x anime-sama` et `./anime-sama`. |
+| Android 6 et versions ultérieures | [APK signé](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-Android.apk) | Ouvrez le fichier sur l’appareil et confirmez l’installation. |
+| iOS 16 et versions ultérieures, ARM64 | [IPA non signé](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-iOS16-arm64-unsigned.ipa) | Signez le prototype avec votre certificat et votre profil de provisionnement avant l’installation. |
 
-Les archives mobiles sont des prototypes non publiés sur les magasins officiels. L’APK Android est signé. L’IPA iOS nécessite une signature Apple avant installation.
+**Depuis Beta-1**, installez la version 1 manuellement. Sur mobile, conservez le même identifiant d’application et la même identité de signature, puis installez la mise à jour sans désinstaller l’application pour préserver vos favoris.
 
-D’autres plateformes pourront être ajoutées dans une prochaine étape du projet, notamment macOS, ainsi que des ports natifs supplémentaires et une meilleure prise en charge des appareils mobiles.
+Windows 7 SP1 x64 reste expérimental. Donc non incluse dans le repository de la version 1.
 
-### Mises à jour automatiques
+## Nouveautés de la version 1
 
-Depuis la **0.2.0-beta.2**, les cinq éditions vérifient GitHub Releases au démarrage une fois par jour. Vous pouvez désactiver cette vérification ou la lancer depuis les paramètres. Le téléchargement demande votre accord et le client vérifie l’empreinte SHA-256. Relancez le client sur ordinateur après installation. Android demande confirmation et la version iOS exporte un IPA à signer. Consultez le [guide des mises à jour](UPDATES.md).
+- **Mises à jour** — Au démarrage, le client recherche une mise à jour compatible sur [GitHub Releases](https://github.com/NoobieDoesModding/anime-sama-client/releases), au maximum une fois par jour. Vous pouvez désactiver cette vérification ou la lancer manuellement depuis les paramètres.
+- **Interface** — Le client adopte un nouveau logo et de nouvelles icônes. Sur Android et iOS, une galerie présente sept thèmes et un mode automatique qui suit les préférences du système.
+- **Performances sur iOS** — Le catalogue charge au maximum deux illustrations à la fois et les redimensionne avant affichage pour limiter la consommation de mémoire.
+
+Chaque téléchargement de mise à jour nécessite votre accord. Le client vérifie la taille du fichier et son empreinte SHA-256. Sur ordinateur, relancez l’application après l’installation. Sur Android, confirmez l’installation lorsque le système vous y invite. Sur iOS, exportez le fichier IPA et signez-le avant de l’installer.
+
+![Interface sur ordinateur avec les titres à la une et les derniers épisodes](assets/preview.png)
+
+## Catalogue et lecture
+
+Recherchez une série par son titre ou lancez une recherche vide pour parcourir le catalogue. Depuis la fiche, choisissez une saison, une langue et un épisode. Vous pouvez enregistrer vos favoris dans **Ma liste** sur chaque appareil.
+
+Sur ordinateur, le client conserve également l’historique, le statut de chaque série et la position de lecture de chaque épisode. La lecture automatique permet d’enchaîner les épisodes d’une même saison.
+
+### Saut automatique des génériques (expérimental)
+
+Cette fonction est disponible dans le code source pour Windows, Linux et Android. Elle reste à intégrer sur iOS et ne figure pas dans les fichiers de la version 1.
+
+Dans les versions de test, les options **Passer l’intro** et **Passer l’outro** sont activées par défaut et se règlent séparément dans les paramètres. Le lecteur utilise les repères [AniSkip](https://api.aniskip.com/docs) pour préserver les scènes avant le générique d’ouverture et après le générique de fin. Sans repères compatibles, la lecture continue normalement. Chaque générique est sauté une seule fois par lecture, ce qui permet de le revoir en revenant en arrière.
+
+Pour rechercher les repères, le client envoie à AniSkip l’identifiant MyAnimeList de la série, le numéro de l’épisode et la durée de la vidéo. Désactivez les deux options pour éviter ces requêtes.
+
+## Installation et compilation par plateforme
+
+Les commandes de compilation se lancent depuis la racine du dépôt. Les scripts placent les fichiers générés dans `dist/`.
 
 ### Android
 
-Installez `Anime-Sama-Android.apk` sur un appareil Android 6 ou plus récent. L’APK contient les architectures ARM 32 bits, ARM 64 bits, x86 et x86-64.
+L’APK prend en charge les architectures ARMv7, ARM64, x86 et x86-64. Le lecteur AndroidX Media3 propose la lecture en plein écran, la reprise et le relancement. Sélectionnez **Source → Auto** pour essayer un autre hébergeur en cas d’erreur. **Ma liste** est enregistrée dans une base SQLite privée sur l’appareil.
 
-- Recherchez un titre ou affichez le catalogue avec une recherche vide.
-- Choisissez la saison, la langue et l’épisode depuis la fiche.
-- Utilisez **Source → Auto** pour essayer les autres hébergeurs après une erreur.
-- Le lecteur AndroidX Media3 prend en charge le plein écran, la reprise et le relancement.
-- **Ma liste** est enregistrée localement dans une base SQLite privée à l’application.
-- Dans **Paramètres → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer Sakura, Matcha, Crépuscule, Aurore, Noël, Clair ou Sombre. **Automatique** suit le système. Votre choix reste enregistré sur l’appareil.
+Dans **Paramètres → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer le thème Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore ou Noël. Sélectionnez **Automatique** pour suivre les préférences du système. L’application mémorise votre choix.
 
 Sur Android 6 et 7, l’application ajoute le [certificat racine ISRG Root X1](https://letsencrypt.org/docs/certificate-compatibility/) aux autorités utilisées pour la lecture vidéo. La vérification des noms de domaine reste active.
 
@@ -70,7 +63,7 @@ scripts/build-android.sh
 (cd dist && sha256sum -c Anime-Sama-Android.apk.sha256)
 ```
 
-Les tests d’intégration du lecteur Android peuvent être lancés avec :
+La commande suivante exécute les tests du module Rust pour Android.
 
 ```sh
 cargo test --locked --manifest-path android/native/Cargo.toml
@@ -78,11 +71,14 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 
 ### iOS
 
-L’application pour **iOS 16+** propose une barre flottante et des vignettes. Sur iOS 26 ou plus récent, **Réglages → Liquid Glass** change le fond de la barre. Vous trouverez les mêmes thèmes que sur Android dans **Réglages → Apparence**.
+Le prototype iOS 16 et versions ultérieures propose une barre de navigation flottante, des vignettes dans le catalogue et des favoris locaux. **Réglages → Apparence** donne accès aux mêmes thèmes que sur Android. À partir d’iOS 26, **Réglages → Liquid Glass** permet de choisir entre l’effet de verre natif et un fond opaque pour la barre de navigation.
 
-La version **iOS 10+** est encore en développement et présente un problème audio connu.
+Consultez les [instructions de compilation et de signature pour iOS](ios/README.md). Les commandes suivantes génèrent l’IPA non signé.
 
-L’IPA nécessite un appareil ARM64, un certificat et un profil de provisionnement adaptés. Consultez les [instructions iOS](ios/README.md) avant toute compilation ou installation.
+```sh
+rustup target add aarch64-apple-ios
+scripts/build-ios.sh
+```
 
 ### Windows
 
@@ -93,9 +89,9 @@ Extrayez l’archive dans un dossier dédié, puis lancez `anime-sama.exe`.
 - Gardez `libmpv-2.dll` à côté de l’exécutable.
 - Les deux versions demandent un pilote graphique compatible avec OpenGL.
 
-La bibliothèque de visionnage est enregistrée dans `%LOCALAPPDATA%\anime-sama\watchlist`, ou dans `%APPDATA%\anime-sama\watchlist` si le premier emplacement n’est pas disponible.
+Installez le client dans un dossier accessible en écriture pour permettre les mises à jour depuis l’application. L’archive de mise à jour Windows 7 nécessite une installation existante avec `libmpv-2.dll`. L’archive expérimentale complète est réservée à un usage personnel.
 
-Pour compiler les archives Windows depuis Linux :
+La compilation des archives Windows sous Linux nécessite la chaîne Rust nightly et les outils de compilation croisée MinGW-w64 et LLVM.
 
 ```sh
 rustup toolchain install nightly --component rust-src
@@ -107,30 +103,29 @@ RUSTUP_TOOLCHAIN=nightly scripts/build-windows.sh
 
 La version bureau a été testée sous Linux avec Wayland. L’exécutable x86-64 demande un environnement graphique, OpenGL et libmpv. Pour compiler, ajoutez Rust stable et les fichiers de développement de libmpv.
 
-Sur Arch Linux, le paquet `mpv` fournit généralement les dépendances nécessaires :
+Sur Arch Linux, le paquet `mpv` fournit généralement les dépendances nécessaires.
 
 ```sh
 cargo run --release --locked
 ```
 
-## Interface graphique
+## Interface sur ordinateur
 
-La roue dentée ou le raccourci **Ctrl+,** ouvre les paramètres. **Retour** ou **Échap** revient à la page précédente.
+Ouvrez les [paramètres](assets/settings.png) avec la roue dentée ou **Ctrl+,**. Utilisez **Retour** ou **Échap** pour revenir à la page précédente.
 
-- **Magazine** : sélection à la une, rangées thématiques et classiques.
-- **Mosaïque** : navigation en haut de page et grandes images.
-- **Liste compacte** : une ligne par titre et une navigation réduite à des icônes.
-- **Thèmes** : Indigo, Minuit et Sakura.
-- **Langues** : interface disponible en français et en anglais.
-- **Animations** : peuvent être désactivées sans modifier l’expérience principale.
+| Présentation | Navigation |
+| --- | --- |
+| [Magazine](assets/preview.png) | Sélection à la une, rangées thématiques et classiques |
+| [Mosaïque](assets/mosaic.png) | Navigation en haut de page et grandes illustrations |
+| [Liste compacte](assets/compact.png) | Une ligne par titre et navigation par icônes |
 
-Les préférences sont enregistrées dans `settings.json`, à côté de la bibliothèque.
+Choisissez le thème Indigo, Minuit ou Sakura, passez du français à l’anglais ou désactivez les animations. L’application enregistre ces préférences dans `settings.json`.
 
 ### Ma liste sur ordinateur
 
 **Ma liste** conserve les titres suivis, leur statut et l’historique de visionnage. Le premier épisode démarré place automatiquement le titre dans **En cours**.
 
-La progression est enregistrée toutes les dix secondes, lorsqu’une vidéo est mise en pause et lors de la fermeture normale. Les données sont conservées dans `library.sqlite3`, à côté de `settings.json`.
+Le client enregistre la progression toutes les dix secondes pendant la lecture, à la mise en pause et lors de la fermeture normale. Les données sont conservées dans `library.sqlite3`, à côté de `settings.json`.
 
 ### Lecteur
 
@@ -141,7 +136,7 @@ Depuis une fiche, choisissez une saison, une langue et un épisode, puis lancez 
 - **Éco** privilégie le débit minimal.
 - **HD** demande la meilleure qualité disponible.
 - **Relancer** demande un nouveau lien et tente de reprendre à la position précédente.
-- **Cache vidéo** peut précharger jusqu’à 60 secondes sur disque ; il est désactivé par défaut.
+- **Cache vidéo** peut précharger jusqu’à 60 secondes sur disque. Il est désactivé par défaut.
 - **Infos** affiche la résolution, le décodeur et les statistiques de lecture.
 
 | Raccourci | Action |
@@ -167,9 +162,11 @@ cargo run -- search "a" 2
 cargo run -- info naruto
 ```
 
+Sous Linux x86-64, utilisez `./anime-sama check-update` pour rechercher une mise à jour. Avec la version de bureau, `./anime-sama update` télécharge et installe la mise à jour disponible. Relancez ensuite l’application.
+
 Le numéro de page est facultatif et commence à 1. Une recherche vide parcourt le catalogue. Pour `info`, utilisez le slug présent dans l’adresse du résultat, par exemple `one-piece` pour `/catalogue/one-piece/`.
 
-Pour construire uniquement le client terminal et la bibliothèque :
+Utilisez `--no-default-features` pour lancer le client en ligne de commande sans compiler l’interface graphique.
 
 ```sh
 cargo run --locked --no-default-features -- search "blue box"
@@ -197,16 +194,16 @@ Le client bloquant utilise `ureq` pour les requêtes HTTPS et `scraper` pour lir
 
 ## Sauvegarde locale
 
-Sur ordinateur, les données sont enregistrées hors du dossier du projet :
+Sur ordinateur, les données sont enregistrées hors du dossier du projet.
 
-- Windows : `%LOCALAPPDATA%\anime-sama`
-- Linux : `$XDG_DATA_HOME/anime-sama`, soit généralement `~/.local/share/anime-sama`
+- Windows — `%LOCALAPPDATA%\anime-sama` ou, à défaut, `%APPDATA%\anime-sama`
+- Linux — `$XDG_DATA_HOME/anime-sama`, soit généralement `~/.local/share/anime-sama`
 
 La bibliothèque utilise `library.sqlite3` et les préférences utilisent `settings.json`. La liste compatible avec les anciennes versions reste enregistrée dans le dossier `watchlist`.
 
 Chaque modification de la liste crée une nouvelle sauvegarde numérotée et un fichier `.bak`. Les fichiers sont vérifiés au démarrage, puis les sauvegardes peuvent être utilisées si le fichier principal est endommagé.
 
-Gardez une copie séparée de ce dossier sur un autre appareil : une sauvegarde locale ne protège pas contre la perte du disque ou la suppression complète du dossier.
+Gardez une copie séparée de ce dossier sur un autre appareil. Une sauvegarde locale ne protège pas contre la perte du disque ou la suppression complète du dossier.
 
 ## Compatibilité et limites
 
@@ -227,15 +224,23 @@ cargo test --locked --no-default-features
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-Pour vérifier une résolution de flux en ligne :
+Les tests facultatifs suivants vérifient la résolution d’un flux, la récupération des repères AniSkip et le téléchargement depuis GitHub. Ils nécessitent une connexion réseau. Le dernier test télécharge l’APK de Beta-1 sans l’exécuter.
 
 ```sh
 cargo test --locked --lib live_stream -- --ignored
+cargo test --locked --lib live_markers -- --ignored
+cargo test --locked --lib github_download -- --ignored
 ```
 
-## Licence des polices
+## Préparation des prochaines versions
 
-- [Bebas Neue](assets/bebas/OFL.txt) : SIL Open Font License.
-- [Lato Bold](assets/OFL.txt) : SIL Open Font License.
+Le client reconnaît les tags de version sémantique comme `v0.2.0` et les anciens tags `Beta-N`. Il ignore les tags comme `Release-1`. Pour les prochaines publications, utilisez une version sémantique supérieure qui correspond à celle de `Cargo.toml`. Conservez les noms de fichiers définis dans le [script de préparation](scripts/prepare-release.sh). Ce script prépare les fichiers localement sans les publier.
+
+## Crédits et licences des polices
+
+- [Bebas Neue](assets/bebas/OFL.txt) — SIL Open Font License.
+- [Lato Bold](assets/OFL.txt) — SIL Open Font License.
 
 Les captures d’écran peuvent afficher des visuels publics provenant du catalogue Anime-Sama.
+
+Le projet a été développé avec l’aide de l’intelligence artificielle et testé sur les plateformes disponibles.
