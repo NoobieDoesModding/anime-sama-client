@@ -37,8 +37,8 @@ The project is written in Rust, with a shared core used by the different clients
 | Windows 10 / 11 x64 | Available app | [Windows ZIP](dist/Anime-Sama-Windows-x64.zip) |
 | Windows 7 SP1 x64 | Experimental build | [Windows 7 ZIP](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
 | Linux | Desktop interface and terminal | Build from source |
-| iOS 16+ | Unsigned ARM64 prototype | [iOS 16 IPA](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
-| iOS 10+ | Unsigned ARM64 prototype | [iOS 10 IPA](dist/Anime-Sama-iOS10-arm64-unsigned.ipa) |
+| iOS 16+ | InDev | early development stage. |
+| iOS 10+ | InDev | Audio problems. |
 
 The mobile archives are prototypes that are not published in official app stores. They must be signed with a suitable Apple or Android certificate and provisioning profile.
 
@@ -73,14 +73,7 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 ```
 
 ### iOS
-
-Two experimental archives are available:
-
-- **iOS 16+**: modern ARM64 build.
-- **iOS 10+**: legacy build for compatible ARM64 devices and tools.
-
-These archives are unsigned and cannot be installed directly on a device without an appropriate certificate and provisioning profile. 32-bit devices are not supported. See the [iOS build instructions](ios/README.md) before compiling or installing.
-
+Available soon.
 ### Windows
 
 Extract the ZIP into a dedicated folder, then launch `anime-sama.exe`.
