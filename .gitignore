@@ -6,5 +6,5 @@
 /android/native/target/
 *.jks
 *.keystore
-/dist
+/dist/
 /ios/target/
