@@ -7,6 +7,13 @@
         <item name="android:navigationBarColor">#1B1D37</item>
         <item name="android:fontFamily">sans</item>
     </style>
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#11131C</item>
+        <item name="android:colorAccent">#9B90FF</item>
+        <item name="android:statusBarColor">#11131C</item>
+        <item name="android:navigationBarColor">#11131C</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
     <style name="Cinema" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#000000</item>
         <item name="android:colorAccent">#DDFF70</item>

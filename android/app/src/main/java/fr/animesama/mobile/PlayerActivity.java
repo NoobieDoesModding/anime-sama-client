@@ -27,6 +27,21 @@ public final class PlayerActivity extends Screen {
     private LinearLayout status, toolbar;
     private TextView resolution;
     private long position;
+    private long skipSession;
+    private boolean skipFinished;
+    private final Runnable checkCredits = new Runnable() {
+        @Override public void run() {
+            if (player == null || !player.isPlaying() || skipSession == 0 || skipFinished) return;
+            long target = Api.skipTarget(skipSession, player.getCurrentPosition(), player.getDuration());
+            if (target < 0) {
+                skipFinished = true;
+                return;
+            }
+            if (target > 0) player.seekTo(target);
+            video.removeCallbacks(this);
+            if (player != null && player.isPlaying()) video.postDelayed(this, 350);
+        }
+    };
     private boolean play = true;
     private int attempt;
     private java.util.ArrayList<String> attempts;
@@ -47,19 +62,19 @@ public final class PlayerActivity extends Screen {
         video.setShowPreviousButton(false);
         root.addView(video, MATCH, MATCH);
         toolbar = box(true);
-        toolbar.setBackgroundColor(0x70000000);
+        toolbar.setBackgroundColor(withAlpha(HERO, 210));
         pad(toolbar, 12, 6);
         toolbar.addView(iconButton(R.drawable.back, "Retour à la fiche", v -> finish()), size(48, 48));
         space(toolbar, 12);
-        TextView label = text(getIntent().getStringExtra("label"), 16, WHITE, true);
+        TextView label = text(getIntent().getStringExtra("label"), 16, ON_HERO, true);
         lines(label, 1);
         toolbar.addView(label, share(WRAP));
-        resolution = text("", 14, LIME, true);
+        resolution = text("", 14, GLOW, true);
         toolbar.addView(resolution);
         root.addView(toolbar, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP));
         status = box(false);
         status.setGravity(Gravity.CENTER);
-        status.setBackground(rounded(0xeb1b1d37, 18));
+        status.setBackground(rounded(withAlpha(HERO, 248), 18));
         pad(status, 18, 12);
         root.addView(status, new FrameLayout.LayoutParams(
                 dp(Math.min(380, width() - 24)), WRAP, Gravity.CENTER));
@@ -87,10 +102,16 @@ public final class PlayerActivity extends Screen {
         toolbar.setVisibility(View.VISIBLE);
         busy(status);
         resolution.setText("");
-        status.addView(text("Préparation de la vidéo…", 15, WHITE, true), size(WRAP, WRAP));
+        status.addView(text("Préparation de la vidéo…", 15, ON_HERO, true), size(WRAP, WRAP));
         video.setUseController(false);
         load(attempts.get(attempt), (data, error) -> {
             if (error != null) { failure(error); return; }
+            org.json.JSONObject episode = data.optJSONObject("skip");
+            if (episode != null && skipSession == 0) {
+                android.content.SharedPreferences prefs = getSharedPreferences("settings", 0);
+                skipSession = Api.beginSkip(episode.optInt("mal"), episode.optInt("number"),
+                        prefs.getBoolean("skip_intro", true), prefs.getBoolean("skip_outro", true));
+            }
             startVideo(data.optString("url"));
         });
     }
@@ -110,6 +131,11 @@ public final class PlayerActivity extends Screen {
         player = engine;
         video.setPlayer(engine);
         engine.addListener(new Player.Listener() {
+            @Override public void onIsPlayingChanged(boolean playing) {
+                if (player != engine) return;
+                video.removeCallbacks(checkCredits);
+                if (playing && skipSession != 0 && !skipFinished) video.post(checkCredits);
+            }
             @Override public void onVideoSizeChanged(VideoSize size) {
                 if (size.height > 0) resolution.setText(getString(R.string.resolution, size.width, size.height));
             }
@@ -139,19 +165,20 @@ public final class PlayerActivity extends Screen {
         status.setVisibility(View.VISIBLE);
         toolbar.setVisibility(View.VISIBLE);
         status.removeAllViews();
-        TextView reason = text(message, 15, WHITE, true);
+        TextView reason = text(message, 15, ON_HERO, true);
         reason.setGravity(Gravity.CENTER);
         status.addView(reason, size(MATCH, WRAP));
         space(status, 12);
         LinearLayout row = box(true);
-        row.addView(button("Relancer", LIME, INK, v -> { attempt = 0; play = true; resolve(); }));
+        row.addView(button("Relancer", GLOW, HERO, v -> { attempt = 0; play = true; resolve(); }));
         space(row, 10);
-        row.addView(button("Anime-Sama", WHITE, INK, v -> openSite(getIntent().getStringExtra("site"))));
+        row.addView(button("Anime-Sama", SURFACE, INK, v -> openSite(getIntent().getStringExtra("site"))));
         status.addView(row, size(WRAP, WRAP));
     }
 
     private void release() {
         cancelLoad();
+        video.removeCallbacks(checkCredits);
         video.removeCallbacks(stalled);
         if (player == null) return;
         position = Math.max(0, player.getCurrentPosition());
@@ -178,6 +205,10 @@ public final class PlayerActivity extends Screen {
         release();
         play = resume;
         super.onStop();
+    }
+    @Override protected void onDestroy() {
+        if (skipSession != 0) Api.endSkip(skipSession);
+        super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);

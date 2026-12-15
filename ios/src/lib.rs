@@ -4,6 +4,7 @@ use anime_sama::{Client, Error, Host, Quality, Season, Title};
 use std::sync::LazyLock;
 use url::Url;
 
+mod theme;
 #[cfg(target_os = "ios")]
 mod ui;
 
@@ -18,7 +19,13 @@ enum Action {
     Play(Url, usize),
     Save(String, String),
     #[cfg(feature = "modern")]
+    Glass,
     Appearance,
+    Theme(u8),
+    OpenUpdates,
+    CheckUpdates,
+    ToggleUpdates,
+    DownloadUpdate,
     Back,
     None,
 }

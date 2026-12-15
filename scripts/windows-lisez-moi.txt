@@ -14,6 +14,11 @@ Magazine, Mosaïque ou Liste compacte, un thème et la langue des commandes
 sont enregistrés dans %LOCALAPPDATA%\anime-sama\settings.json.
 Le bouton Par défaut conserve votre liste.
 
+La vérification quotidienne sur GitHub se désactive dans les paramètres.
+Vous pouvez aussi cliquer sur Vérifier maintenant. Installez les mises à
+jour dans un dossier accessible en écriture et relancez l'application.
+L'édition Windows 7 conserve le lecteur installé.
+
 Le mode Auto privilégie Uqload puis Vidmoly selon les sources disponibles.
 Il vise 720p si possible. Après huit secondes de blocage, il tente un débit
 plus bas, puis un autre serveur, en demandant à reprendre au même instant.

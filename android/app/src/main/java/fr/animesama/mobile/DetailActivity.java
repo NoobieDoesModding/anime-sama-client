@@ -54,9 +54,10 @@ public final class DetailActivity extends Screen {
         Api.image(art, title, 1024);
         View shade = new View(this);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x301b1d37, 0x531b1d37, 0xfb141635}));
+                new int[]{withAlpha(HERO, 22), withAlpha(HERO, 110), HERO}));
         hero.addView(shade, MATCH, MATCH);
         TextView heading = display(title.optString("name"), 36);
+        heading.setShadowLayer(dp(4), 0, dp(1), HERO);
         lines(heading, 2);
         pad(heading, 18, 14);
         hero.addView(heading, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
@@ -70,7 +71,7 @@ public final class DetailActivity extends Screen {
         save.setEnabled(false);
         actions.addView(save, share(WRAP));
         space(actions, 8);
-        site = button("Anime-Sama", WHITE, INK, v -> openSite(url != null ? url :
+        site = button("Anime-Sama", SURFACE, INK, v -> openSite(url != null ? url :
                 "https://anime-sama.tv/catalogue/" + slug + "/"));
         site.setCompoundDrawables(null, null, icon(R.drawable.link, INK, 17), null);
         actions.addView(site, size(WRAP, WRAP));
@@ -115,7 +116,7 @@ public final class DetailActivity extends Screen {
                     url = initial == null ? seasonUrl() : initial.optString("url");
                 }
                 controls = box(false);
-                controls.setBackground(rounded(WHITE, 18));
+                controls.setBackground(rounded(SURFACE, 18));
                 pad(controls, 12, 12);
                 details.addView(controls, size(MATCH, WRAP));
                 loadEpisodes();
@@ -249,7 +250,7 @@ public final class DetailActivity extends Screen {
         LinearLayout qualities = box(true);
         for (int i = 0; i < QUALITY.length; i++) {
             final int q = i;
-            TextView value = button(QUALITY[i], q == quality ? PANEL : WHITE, q == quality ? ACCENT : MUTED, v -> {
+            TextView value = button(QUALITY[i], q == quality ? PANEL : SURFACE, q == quality ? ACCENT : MUTED, v -> {
                 quality = q;
                 getSharedPreferences("settings", 0).edit().putInt("quality", q).apply();
                 drawControls();
@@ -259,7 +260,7 @@ public final class DetailActivity extends Screen {
         }
         controls.addView(qualities);
         space(controls, 10);
-        TextView play = button("Lecture  ·  " + titles[episode], ACCENT, WHITE, v -> {
+        TextView play = button("Lecture  ·  " + titles[episode], ACCENT, ON_ACCENT, v -> {
             ArrayList<String> attempts = new ArrayList<>();
             for (int i = 0; i < sources.length(); i++) {
                 String mirror = sources.optString(i);
@@ -275,7 +276,7 @@ public final class DetailActivity extends Screen {
                     .putExtra("site", url);
             startActivity(intent);
         });
-        play.setCompoundDrawables(icon(R.drawable.play, WHITE, 22), null, null, null);
+        play.setCompoundDrawables(icon(R.drawable.play, ON_ACCENT, 22), null, null, null);
         controls.addView(play, size(MATCH, WRAP));
     }
 

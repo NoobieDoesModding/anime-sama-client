@@ -36,13 +36,16 @@ The project is written in Rust, with a shared core used by the different clients
 | Android 6+ | Available app | [APK](dist/Anime-Sama-Android.apk) |
 | Windows 10 / 11 x64 | Available app | [Windows ZIP](dist/Anime-Sama-Windows-x64.zip) |
 | Windows 7 SP1 x64 | Experimental build | [Windows 7 ZIP](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
-| Linux | Desktop interface and terminal | Build from source |
+| Linux | Desktop interface and terminal | [x86-64 binary](dist/anime-sama) |
 | iOS 16+ | Unsigned ARM64 prototype | [iOS 16 IPA](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
-| iOS 10+ | Unsigned ARM64 prototype | [iOS 10 IPA](dist/Anime-Sama-iOS10-arm64-unsigned.ipa) |
 
-The mobile archives are prototypes that are not published in official app stores. They must be signed with a suitable Apple or Android certificate and provisioning profile.
+The mobile archives are prototypes that are not published in official app stores. The Android APK is signed. The iOS IPA requires Apple signing before installation.
 
 Additional platforms may be added in the future, including macOS, native ports for more systems, and improved mobile-device support.
+
+### Automatic updates
+
+Starting with **0.2.0-beta.2**, all five editions check GitHub Releases at startup once a day. You can turn this off or check manually in settings. Downloads require confirmation and are verified against GitHub’s SHA-256 digest. Restart the desktop app after installation. Android requests installer confirmation. The iOS app exports an IPA for signing and installation. See the [release guide in French](UPDATES.md).
 
 ### Android
 
@@ -53,6 +56,7 @@ Install `Anime-Sama-Android.apk` on Android 6 or newer. The APK includes ARM 32-
 - Use **Source → Auto** to try alternate hosts after a playback error.
 - The AndroidX Media3 player supports fullscreen, resume, and retry.
 - **My List** is stored locally in a private SQLite database.
+- In **Paramètres → Apparence**, tap [a preview](assets/android-themes.png) to apply Sakura, Matcha, Crépuscule, Aurore, Noël, Clair or Sombre. **Automatique** follows the system. The app remembers your choice on this device.
 
 On Android 6 and 7, the app adds the [ISRG Root X1 root certificate](https://letsencrypt.org/docs/certificate-compatibility/) to the authorities used for video playback. Certificate and domain verification remain enabled.
 
@@ -74,12 +78,9 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 
 ### iOS
 
-Two experimental archives are available:
+The **iOS 16+** app includes thumbnails and a floating navigation bar. On iOS 26 or later, use **Réglages → Liquid Glass** to change the bar’s background. The same themes as on Android are available under **Réglages → Apparence**.
 
-- **iOS 16+**: modern ARM64 build.
-- **iOS 10+**: legacy build for compatible ARM64 devices and tools.
-
-These archives are unsigned and cannot be installed directly on a device without an appropriate certificate and provisioning profile. 32-bit devices are not supported. See the [iOS build instructions](ios/README.md) before compiling or installing.
+The IPA requires an ARM64 device, a suitable certificate and a provisioning profile. See the [iOS build instructions](ios/README.md) before compiling or installing.
 
 ### Windows
 
@@ -102,7 +103,7 @@ RUSTUP_TOOLCHAIN=nightly scripts/build-windows.sh
 
 ### Linux
 
-The desktop build has been tested on Linux with Wayland. It requires a graphical environment, OpenGL, stable Rust, libmpv, and its development files.
+The desktop build has been tested on Linux with Wayland. The x86-64 binary requires a graphical environment, OpenGL and libmpv. Building from source also requires stable Rust and the libmpv development files.
 
 On Arch Linux, the `mpv` package usually provides the required dependencies:
 

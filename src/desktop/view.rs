@@ -62,18 +62,24 @@ pub(super) fn star(p: &Painter, c: Pos2, r: f32, color: Color32) {
 }
 
 fn brand(ui: &Ui, c: Pos2, shift: f32) {
-    let p = ui.painter();
     let c = c + vec2(shift * 2., -shift * 2.);
-    p.circle_filled(c, 19., colors(ui).accent);
-    for j in -1..=1 {
-        let dy = j as f32 * 5.;
-        p.line_segment(
-            [c + vec2(-20., 12. + dy), c + vec2(-5., 3. + dy)],
-            Stroke::new(2.4, WHITE),
-        );
-    }
-    star(p, c + vec2(3., -1.), 12. + shift * 2., WHITE);
-    star(p, c + vec2(15., -15.), 5., colors(ui).ink);
+    let logo = image::load_from_memory(include_bytes!("../../assets/anime-sama-logo.png"))
+        .expect("Anime-Sama logo must be valid");
+    let logo = logo.to_rgba8();
+    let texture = ui.ctx().load_texture(
+        "anime-sama-brand",
+        ColorImage::from_rgba_unmultiplied(
+            [logo.width() as usize, logo.height() as usize],
+            logo.as_raw(),
+        ),
+        TextureOptions::LINEAR,
+    );
+    ui.painter().image(
+        texture.id(),
+        Rect::from_center_size(c, vec2(38., 38.)),
+        Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
+        WHITE,
+    );
 }
 
 fn icon(p: &Painter, section: Section, c: Pos2, color: Color32) {

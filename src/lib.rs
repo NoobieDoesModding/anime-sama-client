@@ -1,5 +1,7 @@
 //! Blocking, read-only client for Anime-Sama's public French catalogue.
 mod playback;
+pub mod skip;
+pub mod updates;
 pub use playback::{Episodes, Host, Quality, Season};
 use scraper::{ElementRef, Html, Selector};
 use std::time::Duration;
@@ -73,6 +75,11 @@ pub struct Client(ureq::Agent);
 
 impl Default for Client {
     fn default() -> Self {
+        Self::with_timeout(Duration::from_secs(15))
+    }
+}
+impl Client {
+    fn with_timeout(timeout: Duration) -> Self {
         let builder = ureq::Agent::config_builder();
         // On Android 6 kernels without getrandom, AWS-LC can wait beyond the
         // HTTP timeout for 256 bits of entropy. Ring polls the kernel for readiness.
@@ -83,7 +90,7 @@ impl Default for Client {
                 .build(),
         );
         let config = builder
-            .timeout_global(Some(Duration::from_secs(15)))
+            .timeout_global(Some(timeout))
             .user_agent(concat!("anime-sama-rust/", env!("CARGO_PKG_VERSION")))
             .max_redirects(0)
             .build();
@@ -286,6 +293,7 @@ fn parse_page(doc: &Html) -> Result<Page, Error> {
 }
 
 fn parse_details(doc: &Html, slug: &str) -> Result<Details, Error> {
+    skip::remember(slug, doc);
     let root = doc.root_element();
     Ok(Details {
         name: first(root, "#titreOeuvre").ok_or(Error::Markup("a title page"))?,

@@ -26,25 +26,34 @@ unzip -op "$work/legacy.zip" libmpv-2.dll > "$work/libmpv-2.dll"
     llvm-readobj --coff-exports "$work/libmpv-2.dll" | awk '/  Name: mpv_/ {print $2}'
 } > "$work/mpv.def"
 x86_64-w64-mingw32-dlltool -d "$work/mpv.def" -l "$work/libmpv.dll.a"
-cargo -Z build-std=std,panic_abort rustc --bin anime-sama --locked --release \
+cat > "$work/anime-sama.rc" <<'RC'
+1 ICON "REPLACE_WITH_ICON"
+RC
+sed -i "s|REPLACE_WITH_ICON|$PWD/assets/anime-sama-icon.ico|" "$work/anime-sama.rc"
+llvm-windres -I "$PWD" -O coff "$work/anime-sama.rc" "$work/anime-sama-icon.o"
+for edition in modern legacy; do
+ANIME_SAMA_EDITION="$edition" cargo -Z build-std=std,panic_abort rustc --bin anime-sama --locked --release \
     --target "$target" --target-dir target -- -L "native=$work" \
-    -C link-arg=-Wl,--major-subsystem-version,6,--minor-subsystem-version,1
-x86_64-w64-mingw32-strip -o "$work/anime-sama.exe" "target/$target/release/anime-sama.exe"
-llvm-readobj --coff-imports "$work/anime-sama.exe" > "$work/imports.txt"
+    -C link-arg=-Wl,--major-subsystem-version,6,--minor-subsystem-version,1 \
+    -C link-arg="$work/anime-sama-icon.o"
+x86_64-w64-mingw32-strip -o "$work/$edition.exe" "target/$target/release/anime-sama.exe"
+llvm-readobj --coff-imports "$work/$edition.exe" > "$work/imports.txt"
 if grep -iE 'api-ms-win-core-path|bcryptprimitives|mpv_get_time_ns|WaitOnAddress' "$work/imports.txt"; then
     echo "Import incompatible avec Windows 7." >&2
     exit 1
 fi
+done
 
 package() {
     local name=$1 edition=$2 folder="$work/$1"
     mkdir -p "$folder"
-    cp "$work/anime-sama.exe" "$folder/"
+    cp "$work/$edition.exe" "$folder/anime-sama.exe"
     cp assets/OFL.txt "$folder/Lato-OFL.txt"
     cp assets/bebas/OFL.txt "$folder/Bebas-Neue-OFL.txt"
     unzip -op "$work/$edition.zip" libmpv-2.dll > "$folder/libmpv-2.dll"
     cp scripts/windows-lisez-moi.txt "$folder/LISEZ-MOI.txt"
-    local files=(anime-sama.exe libmpv-2.dll LISEZ-MOI.txt Lato-OFL.txt Bebas-Neue-OFL.txt)
+    cp assets/anime-sama-icon.ico "$folder/anime-sama.ico"
+    local files=(anime-sama.exe anime-sama.ico libmpv-2.dll LISEZ-MOI.txt Lato-OFL.txt Bebas-Neue-OFL.txt)
     if [[ $edition == modern ]]; then
         unzip -op "$work/modern.zip" LICENSE.LGPL > "$folder/LICENSE.LGPL"
         files+=(LICENSE.LGPL)
@@ -71,4 +80,9 @@ INFO
 }
 package Anime-Sama-Windows-x64 modern
 package Anime-Sama-Windows-7-x64-experimental legacy
-(cd dist && sha256sum Anime-Sama-Windows-{x64,7-x64-experimental}.zip > SHA256SUMS)
+# The public Windows 7 update reuses the locally installed player.
+update=Anime-Sama-Windows-7-x64-update.zip
+(cd "$work/Anime-Sama-Windows-7-x64-experimental" && zip -q -6 - anime-sama.exe Lato-OFL.txt Bebas-Neue-OFL.txt) > "$work/$update"
+unzip -tq "$work/$update"
+mv "$work/$update" dist/
+(cd dist && sha256sum Anime-Sama-Windows-{x64,7-x64-experimental,7-x64-update}.zip > SHA256SUMS)

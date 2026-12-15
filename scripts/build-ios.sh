@@ -2,35 +2,36 @@
 # Produce an unsigned, device-only PoC. No certificates are read or installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-edition=${1:-legacy}
-case "$edition" in
-legacy) min=10.0; sdk=10.0; plist=Info.plist; features=() ;;
-modern) min=16.0; sdk=26.0; plist=Info-modern.plist; features=(--features modern) ;;
-*) echo "usage: $0 [legacy|modern]" >&2; exit 2 ;;
-esac
+if [[ ${1:-modern} != modern || $# -gt 1 ]]; then
+    echo "usage: $0 [modern]" >&2
+    exit 2
+fi
+min=16.0
+sdk=26.0
 export IPHONEOS_DEPLOYMENT_TARGET="$min"
-export CARGO_TARGET_DIR="$PWD/target/ios/$edition"
+export CARGO_TARGET_DIR="$PWD/target/ios/modern"
 lib="$CARGO_TARGET_DIR/aarch64-apple-ios/release/libanime_sama_ios.a"
 mkdir -p dist "$CARGO_TARGET_DIR"
 tmp=$(mktemp -d "$CARGO_TARGET_DIR/package.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Payload/AnimeSama.app"
 mkdir -p "$app"
-cp "ios/$plist" "$app/Info.plist"
+cp ios/Info-modern.plist "$app/Info.plist"
+cp -R "ios/Assets.xcassets" "$app/Assets.xcassets"
+cp "assets/anime-sama-icon-1024.png" "$app/AppIcon.png"
+cp assets/themes/theme*@3x.png "$app/"
 bin="$app/AnimeSama"
 out="$PWD/dist/Anime-Sama-iOS${min%.*}-arm64-unsigned.ipa"
 build() {
-    cargo build --manifest-path ios/Cargo.toml --release --locked --target aarch64-apple-ios "${features[@]}"
+    cargo build --manifest-path ios/Cargo.toml --release --locked --target aarch64-apple-ios --features modern
 }
 case "$(uname -s)" in
 Darwin)
     SDKROOT=$(xcrun --sdk iphoneos --show-sdk-path)
     export SDKROOT
-    if [[ $edition == modern ]]; then
-        version=$(xcrun --sdk iphoneos --show-sdk-version)
-        if (( ${version%%.*} < 26 )); then
-            echo "Sélectionnez un SDK iPhoneOS 26 ou plus récent." >&2; exit 1
-        fi
+    version=$(xcrun --sdk iphoneos --show-sdk-version)
+    if (( ${version%%.*} < 26 )); then
+        echo "Sélectionnez un SDK iPhoneOS 26 ou plus récent." >&2; exit 1
     fi
     build
     xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min="$min" -isysroot "$SDKROOT" \

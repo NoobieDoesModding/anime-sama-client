@@ -4,5 +4,8 @@ platform: ios
 install-name: /System/Library/Frameworks/AVFoundation.framework/AVFoundation
 exports:
   - archs: [ arm64 ]
-    symbols: [ _OBJC_CLASS_$_AVPlayer ]
+    symbols: [ _OBJC_CLASS_$_AVPlayer,
+               _OBJC_CLASS_$_AVAudioSession,
+               _AVAudioSessionCategoryPlayback,
+               _AVAudioSessionModeMoviePlayback ]
 ...

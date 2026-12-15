@@ -1,6 +1,7 @@
 //! Single-window scene. The scene owns the window and UIKit retains its view
 //! hierarchy. The main-thread handles below are invalidated on disconnect.
 use super::*;
+use appearance::{color, palette};
 use objc2::{
     encode::{Encode, Encoding},
     runtime::{AnyClass, AnyProtocol},
@@ -19,7 +20,7 @@ unsafe extern "C" {
 struct Insets(f64, f64, f64, f64);
 // SAFETY: UIEdgeInsets uses four CGFloat values in top/left/bottom/right order.
 unsafe impl Encode for Insets {
-    const ENCODING: Encoding = Encoding::Struct("UIEdgeInsets", &[Encoding::Double; 4]);
+    const ENCODING: Encoding = Encoding::Struct("UIEdgeInsets", &[const { Encoding::Double }; 4]);
 }
 
 #[derive(Clone, Copy)]
@@ -55,10 +56,18 @@ fn current() -> Material {
     }
 }
 
-fn apply() {
+pub(super) fn apply() {
     let Some(views) = VIEWS.get() else { return };
     let dock = views.dock;
     unsafe {
+        let p = palette();
+        let view: Id = msg_send![dock, superview];
+        let _: () = msg_send![view,setBackgroundColor:color(p.background)];
+        let _: () = msg_send![views.title,setTextColor:color(p.ink)];
+        let field: Id = msg_send![views.search, searchTextField];
+        let _: () = msg_send![field,setBackgroundColor:color(p.surface)];
+        let _: () = msg_send![field,setTextColor:color(p.ink)];
+        style_tabs(views);
         // UIGlassEffectStyleRegular = 0. The effect belongs to the navigation
         // surface only. No translucent overlay runs over AVPlayer.
         if current() == Material::Glass
@@ -69,9 +78,8 @@ fn apply() {
             let _: () = msg_send![dock,setBackgroundColor:clear];
             let _: () = msg_send![dock,setEffect:effect];
         } else {
-            let color: Id = msg_send![class!(UIColor), secondarySystemBackgroundColor];
             let _: () = msg_send![dock,setEffect:null_mut::<AnyObject>()];
-            let _: () = msg_send![dock,setBackgroundColor:color];
+            let _: () = msg_send![dock,setBackgroundColor:color(p.surface)];
         }
     }
 }
@@ -93,32 +101,17 @@ extern "C-unwind" fn accessibility(vc: Id, _: Sel, _: Id) {
         render();
     }
 }
-pub(super) fn is_settings() -> bool {
+fn is_settings() -> bool {
     APP.with_borrow(|a| {
         matches!(
             a.pages.last().and_then(|p| p.1.first()),
-            Some(Row(_, _, Action::Appearance))
+            Some(Row(
+                _,
+                _,
+                Action::Appearance | Action::Theme(_) | Action::ToggleUpdates
+            ))
         )
     })
-}
-extern "C-unwind" fn settings(_: Id, _: Sel, _: Id) {
-    if is_settings() {
-        return;
-    }
-    APP.with_borrow_mut(|a| {
-        a.generation += 1;
-        a.busy = false;
-        a.pages.push(Page(
-            "Réglages".into(),
-            vec![Row(
-                "Liquid Glass".into(),
-                String::new(),
-                Action::Appearance,
-            )],
-        ));
-    });
-    render();
-    top();
 }
 extern "C-unwind" fn home(_: Id, _: Sel, _: Id) {
     APP.with_borrow_mut(|a| a.pages.clear());
@@ -130,14 +123,10 @@ extern "C-unwind" fn list(vc: Id, cmd: Sel, sender: Id) {
 }
 
 pub(super) fn update(title: &str) {
+    covers::clear_pending();
     let Some(v) = VIEWS.get() else { return };
     let settings = is_settings();
-    let (depth, list) = APP.with_borrow(|a| {
-        (
-            a.pages.len(),
-            a.pages.last().is_some_and(|p| p.0 == "Ma liste"),
-        )
-    });
+    let depth = APP.with_borrow(|a| a.pages.len());
     unsafe {
         let _: () = msg_send![v.title,setText:ns(title)];
         let _: () = msg_send![v.back,setHidden:Bool::new(depth<2)];
@@ -148,21 +137,26 @@ pub(super) fn update(title: &str) {
             let _: () = msg_send![table,setTableHeaderView:header];
         }
         let _: Bool = msg_send![v.search, resignFirstResponder];
-        let selected = if settings {
-            2
-        } else if list {
-            1
-        } else {
-            0
-        };
+        style_tabs(v);
+    }
+}
+
+fn style_tabs(v: Chrome) {
+    let selected = if is_settings() {
+        2
+    } else if APP.with_borrow(|a| a.pages.last().is_some_and(|p| p.0 == "Ma liste")) {
+        1
+    } else {
+        0
+    };
+    let p = palette();
+    unsafe {
+        let clear: Id = msg_send![class!(UIColor), clearColor];
         for (i, b) in v.buttons.into_iter().enumerate() {
-            let tint: Id = if i == selected {
-                msg_send![class!(UIColor), systemIndigoColor]
-            } else {
-                msg_send![class!(UIColor), secondaryLabelColor]
-            };
-            let _: () = msg_send![b,setTintColor:tint];
-            let _: () = msg_send![b,setAccessibilityTraits:if i==selected{1u64 | (1<<3)}else{1u64}];
+            let active = i == selected;
+            let _: () = msg_send![b,setTintColor:color(if active {p.accent} else {p.muted})];
+            let _: () = msg_send![b,setBackgroundColor:if active {color(p.panel)} else {clear}];
+            let _: () = msg_send![b,setAccessibilityTraits:if active {1u64 | (1<<3)}else{1u64}];
         }
     }
 }
@@ -191,10 +185,13 @@ pub(super) fn settings_cell(table: Id) -> Id {
         let c = make_cell(table, "settings");
         let config: Id = msg_send![c, defaultContentConfiguration];
         let _: () = msg_send![config,setText:ns("Liquid Glass")];
+        let symbol: Id = msg_send![class!(UIImage),systemImageNamed:ns("drop.fill")];
+        let _: () = msg_send![config,setImage:symbol];
         let _: () = msg_send![config,setSecondaryText:ns(hint)];
-        let _: () = msg_send![c,setContentConfiguration:config];
+        style_cell(c, config, false);
         let _: () = msg_send![c,setSelectionStyle:0isize];
         let control: Id = msg_send![class!(UISwitch), new];
+        let _: () = msg_send![control,setOnTintColor:color(palette().accent)];
         let _: () = msg_send![control,setOn:Bool::new(mode==Material::Glass)];
         let _: () = msg_send![control,setEnabled:Bool::new(matches!(mode,Material::Glass|Material::Opaque))];
         let _: () = msg_send![control,setAccessibilityLabel:ns("Liquid Glass")];
@@ -218,15 +215,66 @@ fn make_cell(table: Id, key: &str) -> Id {
         msg_send![c, autorelease]
     }
 }
-pub(super) fn row(table: Id, i: usize, title: &str, hint: &str, arrow: bool) -> Id {
+fn style_cell(cell: Id, config: Id, selected: bool) {
+    let p = palette();
+    unsafe {
+        let title: Id = msg_send![config, textProperties];
+        let detail: Id = msg_send![config, secondaryTextProperties];
+        let _: () = msg_send![title,setColor:color(if selected {p.accent} else {p.ink})];
+        let _: () = msg_send![detail,setColor:color(p.muted)];
+        let _: () = msg_send![cell,setContentConfiguration:config];
+        let bg: Id = msg_send![
+            class!(UIBackgroundConfiguration),
+            listGroupedCellConfiguration
+        ];
+        let _: () = msg_send![bg,setBackgroundColor:color(if selected {p.panel} else {p.surface})];
+        let _: () = msg_send![cell,setBackgroundConfiguration:bg];
+    }
+}
+
+fn symbol(i: usize) -> Option<&'static str> {
+    APP.with_borrow(|a| {
+        let row = a.pages.last()?.1.get(i)?;
+        Some(match &row.2 {
+            Action::Save(slug, _) if a.saved.contains_key(slug) => "bookmark.fill",
+            Action::Save(..) => "bookmark",
+            Action::OpenUpdates | Action::CheckUpdates => "arrow.triangle.2.circlepath",
+            Action::DownloadUpdate => "arrow.down.circle.fill",
+            Action::ToggleUpdates => "clock",
+            Action::Details(_, None) => "film",
+            Action::Episodes(_) => "rectangle.stack",
+            Action::Play(..) => "play.circle.fill",
+            Action::Search(..) => "arrow.right.circle",
+            _ => return None,
+        })
+    })
+}
+
+pub(super) fn row(
+    table: Id,
+    i: usize,
+    title: &str,
+    hint: &str,
+    accessory: isize,
+    preview: Option<u8>,
+) -> Id {
     unsafe {
         let c = make_cell(table, "item");
         let config: Id = msg_send![c, defaultContentConfiguration];
         let _: () = msg_send![config,setText:ns(title)];
         let _: () = msg_send![config,setSecondaryText:ns(hint)];
-        covers::configure(config, i);
-        let _: () = msg_send![c,setContentConfiguration:config];
-        let _: () = msg_send![c,setAccessoryType:if arrow{1isize}else{0isize}];
+        if let Some(id) = preview {
+            let _: () = msg_send![config,setImage:appearance::image(id)];
+            let props: Id = msg_send![config, imageProperties];
+            let _: () = msg_send![props,setCornerRadius:10f64];
+        } else if let Some(name) = symbol(i) {
+            let image: Id = msg_send![class!(UIImage),systemImageNamed:ns(name)];
+            let _: () = msg_send![config,setImage:image];
+        } else {
+            covers::configure(config, i);
+        }
+        style_cell(c, config, accessory == 3);
+        let _: () = msg_send![c,setAccessoryType:accessory];
         c
     }
 }
@@ -280,24 +328,28 @@ fn button(vc: Id, name: &str, symbol: &str, action: Sel) -> Id {
 struct Directional(f64, f64, f64, f64);
 // SAFETY: NSDirectionalEdgeInsets is a homogeneous CGFloat aggregate.
 unsafe impl Encode for Directional {
-    const ENCODING: Encoding = Encoding::Struct("NSDirectionalEdgeInsets", &[Encoding::Double; 4]);
+    const ENCODING: Encoding =
+        Encoding::Struct("NSDirectionalEdgeInsets", &[const { Encoding::Double }; 4]);
 }
 
 fn layout(root: Id, vc: Id) -> Chrome {
     unsafe {
         let view: Id = msg_send![root, view];
-        let bg: Id = msg_send![class!(UIColor), systemGroupedBackgroundColor];
-        let _: () = msg_send![view,setBackgroundColor:bg];
         let safe: Id = msg_send![view, safeAreaLayoutGuide];
         let header: Id = msg_send![class!(UIStackView), new];
         let back = button(vc, "Retour", "chevron.left", sel!(back:));
         let title: Id = msg_send![class!(UILabel), new];
         let font: Id = msg_send![class!(UIFont),boldSystemFontOfSize:26f64];
         let _: () = msg_send![title,setFont:font];
+        let _: () = msg_send![title,setAdjustsFontSizeToFitWidth:Bool::YES];
+        let _: () = msg_send![title,setMinimumScaleFactor:0.75f64];
         let _: () = msg_send![header,addArrangedSubview:back];
         let _: () = msg_send![header,addArrangedSubview:title];
         let _: () = msg_send![header,setSpacing:4f64];
-        size(anchor!(back, widthAnchor), 44.);
+        // UIStackView collapses the back button to zero width on the home page.
+        let width: Id = msg_send![anchor!(back, widthAnchor),constraintEqualToConstant:44f64];
+        let _: () = msg_send![width,setPriority:999f32];
+        let _: () = msg_send![width,setActive:Bool::YES];
         add(view, header);
         pin(anchor!(header, topAnchor), anchor!(safe, topAnchor), 4.);
         pin(
@@ -341,7 +393,8 @@ fn layout(root: Id, vc: Id) -> Chrome {
         let _: () = msg_send![search,setDelegate:vc];
         let _: () = msg_send![search, sizeToFit];
 
-        let dock: Id = msg_send![class!(UIVisualEffectView), new];
+        let alloc: Id = msg_send![class!(UIVisualEffectView), alloc];
+        let dock: Id = msg_send![alloc,initWithEffect:null_mut::<AnyObject>()];
         add(view, dock);
         pin(
             anchor!(dock, centerXAnchor),
@@ -390,6 +443,8 @@ fn layout(root: Id, vc: Id) -> Chrome {
             button(vc, "Réglages", "gearshape.fill", sel!(settings:)),
         ];
         for b in buttons {
+            let layer: Id = msg_send![b, layer];
+            let _: () = msg_send![layer,setCornerRadius:28f64];
             let _: () = msg_send![stack,addArrangedSubview:b];
         }
         for v in [header, title, dock, stack] {
@@ -426,12 +481,15 @@ extern "C-unwind" fn connect(_: Id, _: Sel, scene: Id, _: Id, _: Id) {
         let _: () = msg_send![win,setRootViewController:root];
         let _: () = msg_send![root, release];
         let _: () = msg_send![vc, release];
-        apply();
+        appearance::load();
         let _: () = msg_send![win, makeKeyAndVisible];
     }
     perform(Action::Home);
+    update::startup();
 }
 extern "C-unwind" fn disconnect(_: Id, _: Sel, _: Id) {
+    player::stop();
+    covers::clear_pending();
     let (win, vc) = APP.with_borrow_mut(|a| {
         a.generation += 1;
         a.pages.clear();
@@ -455,7 +513,6 @@ pub(super) fn register(table: &mut ClassBuilder) {
     unsafe {
         table.add_method(sel!(home:), home as Cmd);
         table.add_method(sel!(list:), list as Cmd);
-        table.add_method(sel!(settings:), settings as Cmd);
         table.add_method(sel!(toggleGlass:), toggle as Cmd);
         table.add_method(sel!(transparencyChanged:), accessibility as Cmd);
         let mut scene = ClassBuilder::new(c"AnimeScene", class!(UIResponder)).unwrap();

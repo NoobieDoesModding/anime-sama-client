@@ -21,6 +21,25 @@ fn print_titles(titles: &[Title]) {
     }
 }
 
+fn supported() -> bool {
+    cfg!(all(
+        any(windows, target_os = "linux"),
+        target_arch = "x86_64"
+    ))
+}
+fn edition() -> anime_sama::updates::Edition {
+    use anime_sama::updates::Edition;
+    if cfg!(windows) {
+        if option_env!("ANIME_SAMA_EDITION") == Some("legacy") {
+            Edition::Windows7
+        } else {
+            Edition::Windows
+        }
+    } else {
+        Edition::Linux
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let client = Client::default();
@@ -29,6 +48,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => desktop::run(client, false)?,
         #[cfg(feature = "desktop")]
         Some("--mute") if args.len() == 1 => desktop::run(client, true)?,
+        Some("check-update" | "update") if args.len() == 1 && supported() => {
+            use anime_sama::updates::{VERSION, check};
+            #[cfg(not(feature = "desktop"))]
+            if args[0] == "update" {
+                return Err("Self-installation requires the desktop build. Use check-update for a download link.".into());
+            }
+            println!("Anime-Sama {VERSION}");
+            if let Some(release) = check(edition())? {
+                println!("{}  {}", release.tag, release.url);
+                #[cfg(feature = "desktop")]
+                if args[0] == "update" {
+                    desktop::update::stage(&release, |_| {})?;
+                    println!("Installed");
+                }
+            } else {
+                println!("Up to date");
+            }
+        }
         Some("latest") if args.len() == 1 => print_titles(&client.home()?.episodes),
         Some("scans") if args.len() == 1 => print_titles(&client.home()?.scans),
         Some("search") if (2..=3).contains(&args.len()) => {
@@ -50,9 +87,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         Some("--help" | "-h") => {
-            println!("Usage: anime-sama [latest | scans | search <query> [page] | info <slug>]");
+            println!(
+                "Usage: anime-sama [check-update | latest | scans | search <query> [page] | info <slug>]"
+            );
             #[cfg(feature = "desktop")]
-            println!("Run without arguments for the desktop app, or use --mute to start muted.");
+            println!(
+                "Run without arguments for the desktop app, use --mute to start muted or update to install the new version."
+            );
         }
         #[cfg(not(feature = "desktop"))]
         None => return Err("This build requires a command. Try anime-sama --help".into()),

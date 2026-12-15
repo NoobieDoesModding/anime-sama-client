@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1, "name": "Clair", "hint": "Indigo et citron vert", "dark": false,
+    "background": "#F5F6FD", "surface": "#FFFFFF", "panel": "#E7E8FC",
+    "ink": "#1B1D37", "muted": "#5D6280", "accent": "#4E40D9",
+    "hero": "#30249B", "glow": "#DFFF78"
+  },
+  {
+    "id": 2, "name": "Sombre", "hint": "Bleu nuit et lavande", "dark": true,
+    "background": "#0E1020", "surface": "#191D32", "panel": "#292C4A",
+    "ink": "#F3F3FF", "muted": "#B3B7D3", "accent": "#B5ABFF",
+    "hero": "#252054", "glow": "#D7EBFF"
+  },
+  {
+    "id": 4, "name": "Sakura", "hint": "Rose cerisier et prune", "dark": false,
+    "background": "#FFF4F7", "surface": "#FFFCFD", "panel": "#FBE1EA",
+    "ink": "#401E36", "muted": "#7D5269", "accent": "#A52960",
+    "hero": "#72214B", "glow": "#FFD6AE"
+  },
+  {
+    "id": 5, "name": "Matcha", "hint": "Thé vert et crème", "dark": false,
+    "background": "#F4F7EC", "surface": "#FFFFF9", "panel": "#DDEDD8",
+    "ink": "#183D31", "muted": "#516B5D", "accent": "#186143",
+    "hero": "#104D42", "glow": "#F7E594"
+  },
+  {
+    "id": 6, "name": "Crépuscule", "hint": "Aubergine et corail", "dark": true,
+    "background": "#1D1025", "surface": "#2C1934", "panel": "#452443",
+    "ink": "#FFF0EB", "muted": "#D4B2CA", "accent": "#FF9A8D",
+    "hero": "#5A2043", "glow": "#FFD58A"
+  },
+  {
+    "id": 7, "name": "Aurore", "hint": "Nuit polaire et menthe", "dark": true,
+    "background": "#06191F", "surface": "#0F2830", "panel": "#173B42",
+    "ink": "#E7FFFA", "muted": "#A1C7C7", "accent": "#63E5CF",
+    "hero": "#083A4A", "glow": "#84F8D4"
+  },
+  {
+    "id": 3, "name": "Noël", "hint": "Houx et rouge grenat", "dark": false,
+    "background": "#FFF8F3", "surface": "#FFFFFF", "panel": "#FFE6E2",
+    "ink": "#392020", "muted": "#795D5A", "accent": "#AF223C",
+    "hero": "#711632", "glow": "#A5F5CC"
+  }
+]

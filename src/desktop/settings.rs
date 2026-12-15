@@ -36,6 +36,9 @@ pub struct Settings {
     pub motion: bool,
     pub disk_cache: bool,
     pub autoplay: bool,
+    pub skip_intro: bool,
+    pub skip_outro: bool,
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -47,6 +50,9 @@ impl Default for Settings {
             motion: true,
             disk_cache: false,
             autoplay: true,
+            skip_intro: true,
+            skip_outro: true,
+            auto_update: true,
         }
     }
 }
@@ -468,8 +474,32 @@ impl App {
                             ui.separator();
                             switch(ui,l.pick("Lecture automatique","Autoplay"),l.pick("Enchaîner les épisodes de la même saison.","Play the next episode in this season."),&mut self.prefs.autoplay);
                             ui.separator();
+                            switch(ui,l.pick("Passer l’intro","Skip intro"),l.pick("Utiliser les repères AniSkip pour le générique de début.","Use AniSkip timestamps for opening credits."),&mut self.prefs.skip_intro);
+                            ui.separator();
+                            switch(ui,l.pick("Passer l’outro","Skip outro"),l.pick("Passer le générique de fin avec AniSkip et garder la scène suivante.","Skip ending credits with AniSkip and keep the following scene."),&mut self.prefs.skip_outro);
+                            ui.separator();
                             switch(ui,l.pick("Cache vidéo sur disque","Video disk cache"),l.pick("Précharge jusqu’à 60 s. Les fichiers temporaires peuvent occuper la taille d’un épisode.","Buffers up to 60 s. Temporary files can grow to the size of an episode."),&mut self.prefs.disk_cache);
                         });
+        if crate::supported() {
+            ui.add_space(14.);
+            Frame::NONE
+                .fill(c.surface)
+                .inner_margin(20)
+                .corner_radius(16)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    switch(
+                        ui,
+                        l.pick("Mises à jour automatiques", "Automatic updates"),
+                        l.pick(
+                            "Vérifier GitHub au démarrage, au maximum une fois par jour.",
+                            "Check GitHub at startup, at most once a day.",
+                        ),
+                        &mut self.prefs.auto_update,
+                    );
+                    self.updater.settings(ui);
+                });
+        }
         ui.add_space(20.);
     }
 }
@@ -486,6 +516,9 @@ mod tests {
         assert_eq!(Settings::load(p).unwrap(), Settings::default());
         let next = Settings {
             autoplay: false,
+            skip_intro: false,
+            skip_outro: false,
+            auto_update: false,
             language: Language::En,
             scheme: Scheme::Night,
             interface: Interface::Compact,

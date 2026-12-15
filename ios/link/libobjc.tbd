@@ -12,6 +12,7 @@ exports:
                _objc_autoreleasePoolPush,
                _objc_getClass,
                _objc_msgSend,
+               _objc_msgSendSuper,
                _objc_registerClassPair,
                _sel_getName,
                _sel_registerName ]

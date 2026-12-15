@@ -13,7 +13,6 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.*;
 
 import org.json.JSONArray;
@@ -21,13 +20,28 @@ import org.json.JSONObject;
 
 abstract class Screen extends Activity {
     static final int MATCH = -1, WRAP = -2;
-    static final int BG = 0xfff6f7fc, INK = 0xff1b1d37, MUTED = 0xff606584;
-    static final int WHITE = 0xffffffff, PANEL = 0xffe6e9f6, ACCENT = 0xff4e40e2, LIME = 0xffddff70;
+    static final int ON_HERO = 0xffffffff;
+    int BG, INK, MUTED, SURFACE, PANEL, ACCENT, ON_ACCENT, HERO, GLOW;
+    int themeMode;
+    Palette palette;
     private static Typeface bold, condensed;
     private int generation;
 
     @Override protected void onCreate(Bundle state) {
+        Palette.load(this);
+        themeMode = Palette.preference(this);
+        palette = Palette.resolve(themeMode, getResources().getConfiguration());
+        if (palette.dark && !(this instanceof PlayerActivity)) setTheme(R.style.AppThemeDark);
         super.onCreate(state);
+        BG = palette.background;
+        SURFACE = palette.surface;
+        PANEL = palette.panel;
+        INK = palette.ink;
+        MUTED = palette.muted;
+        ACCENT = palette.accent;
+        ON_ACCENT = palette.dark ? BG : 0xffffffff;
+        HERO = palette.hero;
+        GLOW = palette.glow;
         if (bold == null) {
             bold = Typeface.createFromAsset(getAssets(), "Lato-Bold.ttf");
             condensed = Typeface.createFromAsset(getAssets(), "bebas/BebasNeue-Regular.ttf");
@@ -36,6 +50,14 @@ abstract class Screen extends Activity {
 
     void content(View root) {
         root.setBackgroundColor(BG);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(android.os.Build.VERSION.SDK_INT < 26 ? HERO : BG);
+        int systemUi = 0;
+        if (!palette.dark) {
+            systemUi |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26) systemUi |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(systemUi);
         // API 35+ lays out even non-fullscreen activities behind system bars.
         if (android.os.Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -79,9 +101,10 @@ abstract class Screen extends Activity {
         bg.setCornerRadius(dp(radius));
         return bg;
     }
+    int withAlpha(int color, int alpha) { return (color & 0x00ffffff) | (alpha << 24); }
     void touch(View v, int color, int radius) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x27000030),
-                rounded(color, radius), rounded(WHITE, radius)));
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(withAlpha(INK, 36)),
+                rounded(color, radius), rounded(0xffffffff, radius)));
     }
     TextView text(String value, int sp, int color, boolean strong) {
         TextView v = new TextView(this);
@@ -94,7 +117,7 @@ abstract class Screen extends Activity {
         return v;
     }
     TextView display(String value, int sp) {
-        TextView v = text(value, sp, WHITE, true);
+        TextView v = text(value, sp, ON_HERO, true);
         v.setTypeface(condensed);
         return v;
     }
@@ -130,7 +153,7 @@ abstract class Screen extends Activity {
         ImageView v = new ImageView(this);
         v.setImageDrawable(icon(resource, INK, 24));
         v.setContentDescription(label);
-        touch(v, WHITE, 24);
+        touch(v, SURFACE, 24);
         pad(v, 12, 12);
         v.setOnClickListener(click);
         v.setFocusable(true);
@@ -167,6 +190,7 @@ abstract class Screen extends Activity {
     void busy(LinearLayout parent) {
         parent.removeAllViews();
         ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(this instanceof PlayerActivity ? GLOW : ACCENT));
         pad(spinner, 10, 10);
         LinearLayout.LayoutParams lp = size(56, 56);
         lp.gravity = Gravity.CENTER_HORIZONTAL;

@@ -3,6 +3,7 @@ mod library;
 mod settings;
 use settings::{Interface, Settings, colors, prefs, tr};
 mod player;
+pub(crate) mod update;
 mod video;
 mod view;
 mod watchlist;
@@ -12,16 +13,25 @@ use watchlist::Watchlist;
 use anime_sama::{Client, Details, Error, Home, Page, Title};
 use art::Artwork;
 use eframe::egui::*;
-use std::{sync::mpsc, thread};
+use std::{sync::{Arc, mpsc}, thread};
 
 const WHITE: Color32 = Color32::WHITE;
 
 pub fn run(client: Client, muted: bool) -> eframe::Result {
+    let logo = image::load_from_memory(include_bytes!("../../assets/anime-sama-logo.png"))
+        .expect("Anime-Sama logo must be valid");
+    let logo = logo.to_rgba8();
+    let icon = Arc::new(IconData {
+        rgba: logo.as_raw().clone(),
+        width: logo.width(),
+        height: logo.height(),
+    });
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_inner_size([1280., 800.])
             .with_min_inner_size([670., 480.])
-            .with_app_id("anime-sama"),
+            .with_app_id("anime-sama")
+            .with_icon(icon),
         ..Default::default()
     };
     eframe::run_native(
@@ -114,6 +124,7 @@ struct App {
     home: Load<Home>,
     query: String,
     prefs: Settings,
+    updater: update::Updater,
     settings_open: bool,
     settings_error: Option<String>,
     search: Option<Search>,
@@ -143,6 +154,7 @@ impl App {
             client,
             query: String::new(),
             prefs,
+            updater: update::Updater::new(&cc.egui_ctx, prefs.auto_update && crate::supported()),
             settings_open: false,
             settings_error,
             search: None,
@@ -367,6 +379,7 @@ impl eframe::App for App {
             return;
         }
         self.player.release_frame();
+        self.updater.poll(&ctx);
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Comma)) {
             self.settings_open = !self.settings_open;
         }

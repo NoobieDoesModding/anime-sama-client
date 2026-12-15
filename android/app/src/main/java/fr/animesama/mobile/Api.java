@@ -19,6 +19,10 @@ import java.util.concurrent.Executors;
 /** Network and image decoding run off the UI thread, including on Android 6. */
 final class Api {
     static { System.loadLibrary("anime_sama_android"); }
+    static native long beginSkip(int mal, int number, boolean intro, boolean outro);
+    static native long skipTarget(long session, long positionMs, long durationMs);
+    static native void endSkip(long session);
+    static native void downloadUpdate(String digest, String path, UpdateManager.Progress callback) throws IOException;
     private static native byte[] request(String input) throws IOException;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService DATA = pool(3);

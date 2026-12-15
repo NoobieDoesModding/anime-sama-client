@@ -1,14 +1,18 @@
 //! JNI boundary. Only public catalogue data crosses into saved UI state.
 //! Episode tokens and mirror IDs stay in Rust and are refreshed for every play.
+use anime_sama::skip::{AutoSkip, Episode};
+use anime_sama::updates::Release;
 use anime_sama::{Client, Error, Quality, Season};
 use jni::{
     JNIEnv,
-    objects::{JClass, JString},
+    objects::{JClass, JObject, JString, JValue},
     sys::jbyteArray,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
+
+static OFFER: Mutex<Option<Release>> = Mutex::new(None);
 use url::Url;
 
 static CLIENT: LazyLock<Client> = LazyLock::new(Client::default);
@@ -16,6 +20,7 @@ static CLIENT: LazyLock<Client> = LazyLock::new(Client::default);
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Request {
+    Updates,
     Home,
     Search {
         query: String,
@@ -48,6 +53,17 @@ fn options(items: &[Season]) -> Vec<Value> {
 
 fn run(req: Request) -> Result<Vec<u8>, Error> {
     let result = match req {
+        Request::Updates => {
+            use anime_sama::updates::{Edition, check};
+            match check(Edition::Android) {
+                Ok(release) => {
+                    let result = json!({"release":release});
+                    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = release;
+                    result
+                }
+                Err(_) => json!({"error":"Impossible de vérifier les versions sur GitHub."}),
+            }
+        }
         Request::Home => {
             let home = CLIENT.home()?;
             json!({"featured":home.featured, "episodes":home.episodes, "scans":home.scans,
@@ -95,7 +111,8 @@ fn run(req: Request) -> Result<Vec<u8>, Error> {
                 _ => Quality::Eco,
             };
             let stream = CLIENT.stream_from(&episodes, episode, mirror, quality)?;
-            json!({"url":stream})
+            let skip = Episode::from_labels(&s, &episodes.labels, episode);
+            json!({"url":stream, "skip":skip})
         }
         Request::Artwork { url } => return CLIENT.artwork(&url),
     };
@@ -132,6 +149,106 @@ pub extern "system" fn Java_fr_animesama_mobile_Api_request(
             std::ptr::null_mut()
         }
     }
+}
+
+// Use only the GitHub metadata already verified for the displayed offer.
+// JNI passes a digest, a private staging file and a progress listener, never a URL.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_downloadUpdate(
+    mut env: JNIEnv,
+    _class: JClass,
+    digest: JString,
+    path: JString,
+    callback: JObject,
+) {
+    let Ok(digest) = env.get_string(&digest) else {
+        return;
+    };
+    let digest: String = digest.into();
+    let Ok(path) = env.get_string(&path) else {
+        return;
+    };
+    let path: String = path.into();
+    let offer = OFFER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(release) = offer.filter(|r| r.sha256 == digest) else {
+        let _ = env.throw_new(
+            "java/io/IOException",
+            "Relance la vérification des mises à jour.",
+        );
+        return;
+    };
+    let mut previous = 0;
+    let result = std::fs::File::create(path).and_then(|mut file| {
+        release.download(&mut file, |bytes| {
+            let percent = (100 * bytes / release.size) as i32;
+            if percent != previous && !env.exception_check().unwrap_or(true) {
+                previous = percent;
+                let _ = env.call_method(&callback, "progress", "(I)V", &[JValue::Int(percent)]);
+            }
+        })?;
+        file.sync_all()
+    });
+    if result.is_err() && !env.exception_check().unwrap_or(true) {
+        let _ = env.throw_new(
+            "java/io/IOException",
+            "Téléchargement ou vérification de l’APK impossible.",
+        );
+    }
+}
+
+// PlayerActivity calls these on the Android main thread. The numeric handle
+// keeps separate activities isolated without passing Rust pointers through JNI.
+thread_local! {
+    static SKIPS: std::cell::RefCell<std::collections::BTreeMap<i64,AutoSkip>> = const {std::cell::RefCell::new(std::collections::BTreeMap::new())};
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_beginSkip(
+    _: JNIEnv,
+    _: JClass,
+    mal: i32,
+    number: i32,
+    intro: jni::sys::jboolean,
+    outro: jni::sys::jboolean,
+) -> i64 {
+    if mal <= 0 || number <= 0 || (intro == 0 && outro == 0) {
+        return 0;
+    }
+    let episode = Episode {
+        mal: mal as u32,
+        number: number as u32,
+    };
+    SKIPS.with_borrow_mut(|sessions| {
+        let id = sessions.keys().next_back().copied().unwrap_or_default() + 1;
+        sessions.insert(id, AutoSkip::new(Some(episode), intro != 0, outro != 0));
+        id
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_skipTarget(
+    _: JNIEnv,
+    _: JClass,
+    id: i64,
+    position: i64,
+    duration: i64,
+) -> i64 {
+    SKIPS.with_borrow_mut(|sessions| {
+        let Some(track) = sessions.get_mut(&id) else {
+            return -1;
+        };
+        if let Some(target) = track.tick(position as f64 / 1000., duration as f64 / 1000.) {
+            return (target * 1000.).round() as i64;
+        }
+        if track.active() { 0 } else { -1 }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_endSkip(_: JNIEnv, _: JClass, id: i64) {
+    SKIPS.with_borrow_mut(|sessions| {
+        sessions.remove(&id);
+    });
 }
 
 #[cfg(test)]

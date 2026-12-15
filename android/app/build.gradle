@@ -6,13 +6,16 @@ android {
     namespace 'fr.animesama.mobile'
     compileSdk 36
     ndkVersion '28.2.13676358'
+    buildFeatures {
+        buildConfig true
+    }
 
     defaultConfig {
         applicationId 'fr.animesama.mobile'
         minSdk 23
         targetSdk 36
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0-beta.2'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -21,6 +24,7 @@ android {
     sourceSets.main {
         jniLibs.srcDir 'build/generated/rust'
         assets.srcDir 'build/generated/fonts'
+        assets.srcDir '../../assets/themes'
     }
     packaging {
         jniLibs.useLegacyPackaging = true
@@ -35,7 +39,7 @@ def fonts = tasks.register('copyFonts', Sync) {
 }
 def rust = tasks.register('buildRust', Exec) {
     workingDir '../..'
-    inputs.files('../../Cargo.toml', '../../src/lib.rs', '../../src/playback.rs',
+    inputs.files('../../Cargo.toml', '../../src/lib.rs', '../../src/updates.rs', '../../src/playback.rs',
             '../native/Cargo.toml', '../native/Cargo.lock', '../../scripts/android-native.sh')
     inputs.dir '../native/src'
     outputs.dir 'build/generated/rust'
@@ -46,6 +50,7 @@ def rust = tasks.register('buildRust', Exec) {
 preBuild.dependsOn rust, fonts
 
 dependencies {
+    implementation 'androidx.core:core:1.16.0'
     implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
     implementation 'androidx.media3:media3-datasource-okhttp:1.8.0'
     implementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'

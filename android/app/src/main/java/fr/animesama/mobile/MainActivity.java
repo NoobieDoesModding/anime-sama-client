@@ -46,11 +46,11 @@ public final class MainActivity extends Screen {
         body.setGravity(Gravity.CENTER);
         root.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
         LinearLayout bar = box(true);
-        bar.setBackgroundColor(WHITE);
+        bar.setBackgroundColor(SURFACE);
         pad(bar, 5, 6);
         for (int i = 0; i < tabs.length; i++) {
             final int index = i;
-            TextView item = button(TABS[i], WHITE, MUTED, v -> {
+            TextView item = button(TABS[i], SURFACE, MUTED, v -> {
                 if (index == CATALOGUE && tab == CATALOGUE) focusSearch();
                 else navigate(index);
             });
@@ -63,6 +63,7 @@ public final class MainActivity extends Screen {
         root.addView(bar, size(MATCH, WRAP));
         content(root);
         navigate(tab);
+        checkForUpdatesIfDue();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -75,8 +76,27 @@ public final class MainActivity extends Screen {
 
     @Override protected void onResume() {
         super.onResume();
+        if (started && themeMode != Palette.preference(this)) {
+            recreate();
+            return;
+        }
         if (started && tab == SAVED) saved();
         started = true;
+    }
+
+    private void checkForUpdatesIfDue() {
+        android.content.SharedPreferences prefs = getSharedPreferences("settings", 0);
+        if (!prefs.getBoolean("auto_updates", true)) return;
+        long now = System.currentTimeMillis();
+        long previous = prefs.getLong("last_update_check", 0);
+        if (now - previous < 24L * 60 * 60 * 1000) return;
+        prefs.edit().putLong("last_update_check", now).apply();
+        UpdateManager.check((release, error) -> {
+            if (gone()) return;
+            if (error == null && release != null) {
+                UpdateFlow.offer(this, release);
+            }
+        });
     }
 
     // API 23–32 need this callback. navigate() registers the gesture callback on 33+.
@@ -100,8 +120,8 @@ public final class MainActivity extends Screen {
             }
         }
         for (int i = 0; i < tabs.length; i++) {
-            int color = i == tab ? WHITE : MUTED;
-            touch(tabs[i], i == tab ? ACCENT : WHITE, 16);
+            int color = i == tab ? ON_ACCENT : MUTED;
+            touch(tabs[i], i == tab ? ACCENT : SURFACE, 16);
             tabs[i].setTextColor(color);
             tabs[i].setSelected(i == tab);
             tabs[i].setCompoundDrawables(null, icon(ICONS[i], color, 22), null, null);
@@ -111,10 +131,16 @@ public final class MainActivity extends Screen {
         pad(head, 16, 6);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo);
+        logo.setColorFilter(ACCENT);
         head.addView(logo, size(35, 35));
         space(head, 9);
-        head.addView(text(tab == HOME ? "AnimeSama" : TABS[tab], 23, INK, true), share(48));
+        TextView heading = text(tab == HOME ? "AnimeSama" : TABS[tab], width() < 350 ? 20 : 23, INK, true);
+        lines(heading, 1);
+        head.addView(heading, share(48));
+        head.addView(iconButton(R.drawable.settings, "Paramètres",
+                v -> startActivity(new android.content.Intent(this, SettingsActivity.class))), size(48, 48));
         if (tab != CATALOGUE) {
+            space(head, 6);
             head.addView(iconButton(R.drawable.search, "Rechercher", v -> {
                 navigate(CATALOGUE);
                 focusSearch();
@@ -158,7 +184,7 @@ public final class MainActivity extends Screen {
     }
     private void searchBox() {
         LinearLayout row = box(true);
-        row.setBackground(rounded(WHITE, 16));
+        row.setBackground(rounded(SURFACE, 16));
         row.setFocusableInTouchMode(true);
         search = new EditText(this);
         search.setText(query);
@@ -241,9 +267,10 @@ public final class MainActivity extends Screen {
         JSONArray features = home.optJSONArray("featured");
         if (features.length() > 0) {
             FrameLayout hero = new FrameLayout(this);
-            hero.setBackground(rounded(ACCENT, 21));
+            hero.setBackground(rounded(HERO, 22));
             hero.setClipToOutline(true);
-            LinearLayout.LayoutParams lp = size(MATCH, Math.max(194, Math.min(290, width() / 2)));
+            int minHeight = Math.round(220 * Math.max(1f, getResources().getConfiguration().fontScale));
+            LinearLayout.LayoutParams lp = size(MATCH, Math.max(minHeight, Math.min(310, width() * 3 / 5)));
             lp.setMargins(dp(16), dp(4), dp(16), 0);
             feed.addView(hero, lp);
             feature(hero, features);
@@ -265,22 +292,26 @@ public final class MainActivity extends Screen {
         Api.image(backdrop, item, 1024);
         View shade = new View(this);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xff4134cb, 0xd1382eb5, 0x04382eb5}));
+                new int[]{HERO, withAlpha(HERO, 235), withAlpha(HERO, 190), withAlpha(HERO, 15)}));
         hero.addView(shade, MATCH, MATCH);
         LinearLayout caption = box(false);
         caption.setGravity(Gravity.CENTER_VERTICAL);
         pad(caption, 18, 12);
-        caption.addView(text("━   À L’AFFICHE", 12, LIME, true));
+        TextView featured = text("À L’AFFICHE", 12, GLOW, true);
+        featured.setLetterSpacing(0.12f);
+        caption.addView(featured);
         space(caption, 8);
         TextView name = display(item.optString("name"), width() < 360 ? 29 : 35);
+        name.setShadowLayer(dp(4), 0, dp(1), HERO);
         lines(name, 2);
         caption.addView(name);
-        TextView genres = text(join(item.optJSONArray("genres"), "  /  ", 3), 13, WHITE, true);
+        TextView genres = text(join(item.optJSONArray("genres"), "  /  ", 3), 13, ON_HERO, true);
+        genres.setShadowLayer(dp(3), 0, dp(1), HERO);
         lines(genres, 1);
-        caption.addView(genres);
+        if (genres.length() > 0) caption.addView(genres);
         space(caption, 12);
-        TextView cta = button("Voir la fiche", LIME, INK, v -> detail(item));
-        cta.setCompoundDrawables(null, null, icon(R.drawable.next, INK, 17), null);
+        TextView cta = button("Voir la fiche", GLOW, HERO, v -> detail(item));
+        cta.setCompoundDrawables(null, null, icon(R.drawable.next, HERO, 17), null);
         caption.addView(cta, size(WRAP, WRAP));
         hero.addView(caption, new FrameLayout.LayoutParams(dp(Math.min(390, width() - 98)), MATCH));
         hero.setOnClickListener(v -> detail(item));

@@ -36,13 +36,16 @@ Le projet est écrit en Rust, avec un noyau partagé entre les différents clien
 | Android 6 et plus | Application disponible | [APK](dist/Anime-Sama-Android.apk) |
 | Windows 10 / 11 x64 | Application disponible | [ZIP Windows](dist/Anime-Sama-Windows-x64.zip) |
 | Windows 7 SP1 x64 | Édition expérimentale | [ZIP Windows 7](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
-| Linux | Interface graphique et terminal | Compilation depuis les sources |
+| Linux | Interface graphique et terminal | [Exécutable x86-64](dist/anime-sama) |
 | iOS 16+ | Prototype ARM64 non signé | [IPA iOS 16](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
-| iOS 10+ | Prototype ARM64 non signé | [IPA iOS 10](dist/Anime-Sama-iOS10-arm64-unsigned.ipa) |
 
-Les archives mobiles sont des prototypes non publiés sur les magasins officiels. Elles doivent être signées avec un profil Apple ou Android adapté selon la plateforme.
+Les archives mobiles sont des prototypes non publiés sur les magasins officiels. L’APK Android est signé. L’IPA iOS nécessite une signature Apple avant installation.
 
 D’autres plateformes pourront être ajoutées dans une prochaine étape du projet, notamment macOS, ainsi que des ports natifs supplémentaires et une meilleure prise en charge des appareils mobiles.
+
+### Mises à jour automatiques
+
+Depuis la **0.2.0-beta.2**, les cinq éditions vérifient GitHub Releases au démarrage une fois par jour. Vous pouvez désactiver cette vérification ou la lancer depuis les paramètres. Le téléchargement demande votre accord et le client vérifie l’empreinte SHA-256. Relancez le client sur ordinateur après installation. Android demande confirmation et la version iOS exporte un IPA à signer. Consultez le [guide des mises à jour](UPDATES.md).
 
 ### Android
 
@@ -53,6 +56,7 @@ Installez `Anime-Sama-Android.apk` sur un appareil Android 6 ou plus récent. L�
 - Utilisez **Source → Auto** pour essayer les autres hébergeurs après une erreur.
 - Le lecteur AndroidX Media3 prend en charge le plein écran, la reprise et le relancement.
 - **Ma liste** est enregistrée localement dans une base SQLite privée à l’application.
+- Dans **Paramètres → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer Sakura, Matcha, Crépuscule, Aurore, Noël, Clair ou Sombre. **Automatique** suit le système. Votre choix reste enregistré sur l’appareil.
 
 Sur Android 6 et 7, l’application ajoute le [certificat racine ISRG Root X1](https://letsencrypt.org/docs/certificate-compatibility/) aux autorités utilisées pour la lecture vidéo. La vérification des noms de domaine reste active.
 
@@ -74,12 +78,9 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 
 ### iOS
 
-Deux archives expérimentales sont proposées :
+L’application pour **iOS 16+** propose une barre flottante et des vignettes. Sur iOS 26 ou plus récent, **Réglages → Liquid Glass** change le fond de la barre. Vous trouverez les mêmes thèmes que sur Android dans **Réglages → Apparence**.
 
-- **iOS 16+** : édition moderne ARM64.
-- **iOS 10+** : édition historique, destinée aux appareils et outils ARM64 compatibles.
-
-Les archives sont non signées : elles ne peuvent pas être installées directement sur un appareil sans certificat et profil de provisionnement adaptés. Les appareils 32 bits ne sont pas concernés. Consultez [les instructions iOS](ios/README.md) avant toute compilation ou installation.
+L’IPA nécessite un appareil ARM64, un certificat et un profil de provisionnement adaptés. Consultez les [instructions iOS](ios/README.md) avant toute compilation ou installation.
 
 ### Windows
 
@@ -102,7 +103,7 @@ RUSTUP_TOOLCHAIN=nightly scripts/build-windows.sh
 
 ### Linux
 
-La version bureau a été testée sous Linux avec Wayland. Elle demande un environnement graphique, OpenGL, Rust stable, libmpv et ses fichiers de développement.
+La version bureau a été testée sous Linux avec Wayland. L’exécutable x86-64 demande un environnement graphique, OpenGL et libmpv. Pour compiler, ajoutez Rust stable et les fichiers de développement de libmpv.
 
 Sur Arch Linux, le paquet `mpv` fournit généralement les dépendances nécessaires :
 

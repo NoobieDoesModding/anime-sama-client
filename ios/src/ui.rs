@@ -1,8 +1,11 @@
 //! UIKit selectors use the arm64 Objective-C ABI. UIKit objects stay on the
 //! main thread. The worker sends only owned Rust data back through libdispatch.
 use super::*;
+mod appearance;
 #[cfg(feature = "modern")]
 mod modern;
+mod player;
+mod update;
 use objc2::{
     class, msg_send,
     rc::autoreleasepool,
@@ -114,7 +117,7 @@ fn render() {
     }
 }
 fn perform(action: Action) {
-    if matches!(action, Action::None) {
+    if update::handle(&action) || matches!(action, Action::None) {
         return;
     }
     let generation = APP.with_borrow_mut(|a| {
@@ -124,7 +127,14 @@ fn perform(action: Action) {
     });
     match action {
         #[cfg(feature = "modern")]
-        Action::Appearance => return,
+        Action::Glass => return,
+        Action::Appearance => {
+            APP.with_borrow_mut(|a| a.pages.push(theme::gallery()));
+            render();
+            appearance::top();
+            return;
+        }
+        Action::Theme(id) => appearance::select(id),
         Action::Back => APP.with_borrow_mut(|a| {
             if a.pages.len() > 1 {
                 a.pages.pop();
@@ -176,10 +186,11 @@ extern "C" fn complete(ptr: *mut c_void) {
     }) {
         return;
     }
-    #[cfg(feature = "modern")]
-    let changed_page = !matches!(&result, Ok(Output::Video(_)));
     match result {
-        Ok(Output::Page(page)) => APP.with_borrow_mut(|a| a.pages.push(page)),
+        Ok(Output::Page(mut page)) => {
+            update::decorate(&mut page);
+            APP.with_borrow_mut(|a| a.pages.push(page));
+        }
         Err(_) => APP.with_borrow_mut(|a| {
             a.pages.push(Page(
                 "Indisponible".into(),
@@ -194,22 +205,22 @@ extern "C" fn complete(ptr: *mut c_void) {
                 )],
             ))
         }),
-        Ok(Output::Video(url)) => unsafe {
-            let vc = APP.with_borrow(|a| a.controller);
-            let u: Id = msg_send![class!(NSURL),URLWithString:ns(url.as_str())];
-            let player: Id = msg_send![class!(AVPlayer),playerWithURL:u];
-            let screen: Id = msg_send![class!(AVPlayerViewController), new];
-            let _: () = msg_send![screen,setPlayer:player];
-            let _: () = msg_send![vc,presentViewController:screen,animated:Bool::YES,completion:null_mut::<c_void>()];
-            let _: () = msg_send![player, play];
-            let _: () = msg_send![screen, release];
-        },
+        Ok(Output::Video(url)) => {
+            let Err(message) = player::present(&url) else {
+                render();
+                return;
+            };
+            APP.with_borrow_mut(|a| {
+                a.pages.push(Page(
+                    "Lecture indisponible".into(),
+                    vec![Row("Retour".into(), message.into(), Action::Back)],
+                ))
+            });
+        }
     }
     render();
     #[cfg(feature = "modern")]
-    if changed_page {
-        modern::top();
-    }
+    modern::top();
 }
 
 extern "C-unwind" fn back(_: Id, _: Sel, _: Id) {
@@ -246,35 +257,47 @@ fn index(path: Id) -> usize {
 extern "C-unwind" fn cell(_: Id, _: Sel, table: Id, path: Id) -> Id {
     let i = index(path);
     #[cfg(feature = "modern")]
-    if modern::is_settings() {
+    if APP.with_borrow(|a| {
+        matches!(
+            a.pages.last().and_then(|p| p.1.get(i)),
+            Some(Row(_, _, Action::Glass))
+        )
+    }) {
         return modern::settings_cell(table);
     }
-    let (title, hint, arrow) = APP.with_borrow(|a| {
+    let (title, hint, accessory, preview) = APP.with_borrow(|a| {
         let Some(row) = a.pages.last().and_then(|p| p.1.get(i)) else {
-            return ("Aucun titre".into(), String::new(), false);
+            return ("Aucun titre".into(), String::new(), 0isize, None);
         };
         let name = match &row.2 {
             Action::Save(slug, _) => if a.saved.contains_key(slug) {
                 "Retirer de ma liste"
             } else {
-                "+ Ajouter à ma liste"
+                "Ajouter à ma liste"
             }
             .into(),
             _ => row.0.clone(),
         };
-        (
-            name,
-            row.1.clone(),
-            !matches!(row.2, Action::None | Action::Save(..)),
-        )
+        let preview = appearance::preview(&row.2);
+        let hint = if matches!(row.2, Action::Appearance) {
+            appearance::name().into()
+        } else {
+            row.1.clone()
+        };
+        let accessory = match row.2 {
+            Action::Theme(_) if preview.is_some_and(|(_, active)| active) => 3,
+            Action::Theme(_) | Action::None | Action::Save(..) => 0,
+            _ => 1,
+        };
+        (name, hint, accessory, preview.map(|(id, _)| id))
     });
     #[cfg(feature = "modern")]
     {
-        modern::row(table, i, &title, &hint, arrow)
+        modern::row(table, i, &title, &hint, accessory, preview)
     }
     #[cfg(not(feature = "modern"))]
     unsafe {
-        let key = ns("anime");
+        let key = ns(if preview.is_some() { "theme" } else { "anime" });
         let mut cell: Id = msg_send![table,dequeueReusableCellWithIdentifier:key];
         if cell.is_null() {
             let alloc: Id = msg_send![class!(UITableViewCell), alloc];
@@ -285,7 +308,18 @@ extern "C-unwind" fn cell(_: Id, _: Sel, table: Id, path: Id) -> Id {
         let detail: Id = msg_send![cell, detailTextLabel];
         let _: () = msg_send![label,setText:ns(&title)];
         let _: () = msg_send![detail,setText:ns(&hint)];
-        let _: () = msg_send![cell,setAccessoryType:if arrow{1isize}else{0isize}];
+        let p = appearance::palette();
+        let _: () = msg_send![label,setTextColor:appearance::color(if accessory == 3 {p.accent} else {p.ink})];
+        let _: () = msg_send![detail,setTextColor:appearance::color(p.muted)];
+        let _: () = msg_send![cell,setBackgroundColor:appearance::color(if accessory == 3 {p.panel} else {p.surface})];
+        if let Some(id) = preview {
+            let image: Id = msg_send![cell, imageView];
+            let _: () = msg_send![image,setImage:appearance::image(id)];
+            let layer: Id = msg_send![image, layer];
+            let _: () = msg_send![layer,setCornerRadius:10f64];
+            let _: () = msg_send![image,setClipsToBounds:Bool::YES];
+        }
+        let _: () = msg_send![cell,setAccessoryType:accessory];
         cell
     }
 }
@@ -315,9 +349,6 @@ extern "C-unwind" fn launch(_: Id, _: Sel, _: Id, _: Id) -> Bool {
         let bounds: Rect = msg_send![screen, bounds];
         let alloc: Id = msg_send![class!(UIWindow), alloc];
         let win: Id = msg_send![alloc,initWithFrame:bounds];
-        let indigo: Id =
-            msg_send![class!(UIColor),colorWithRed:0.31f64,green:0.25f64,blue:0.87f64,alpha:1f64];
-        let _: () = msg_send![win,setTintColor:indigo];
         let vc: Id = msg_send![class!(AnimeTable), new];
         let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
         let raw: Id = msg_send![defaults,stringForKey:ns("saved.v1")];
@@ -340,7 +371,13 @@ extern "C-unwind" fn launch(_: Id, _: Sel, _: Id, _: Id) -> Bool {
             if left {
                 let _: () = msg_send![item,setLeftBarButtonItem:button];
             } else {
-                let _: () = msg_send![item,setRightBarButtonItem:button];
+                let alloc: Id = msg_send![class!(UIBarButtonItem), alloc];
+                let settings: Id = msg_send![alloc,initWithTitle:ns("⚙︎"),style:0isize,target:vc,action:sel!(settings:)];
+                let _: () = msg_send![settings,setAccessibilityLabel:ns("Réglages")];
+                let items: Id = msg_send![class!(NSMutableArray),arrayWithObject:button];
+                let _: () = msg_send![items,addObject:settings];
+                let _: () = msg_send![item,setRightBarButtonItems:items];
+                let _: () = msg_send![settings, release];
             }
             let _: () = msg_send![button, release];
         }
@@ -355,9 +392,11 @@ extern "C-unwind" fn launch(_: Id, _: Sel, _: Id, _: Id) -> Bool {
         let _: () = msg_send![win,setRootViewController:nav];
         let _: () = msg_send![nav, release];
         let _: () = msg_send![vc, release];
+        appearance::load();
         let _: () = msg_send![win, makeKeyAndVisible];
     }
     perform(Action::Home);
+    update::startup();
     Bool::YES
 }
 
@@ -367,9 +406,16 @@ pub extern "C" fn start(argc: i32, argv: *mut *mut c_char) -> i32 {
     autoreleasepool(|_| unsafe {
         let mut table = ClassBuilder::new(c"AnimeTable", class!(UITableViewController)).unwrap();
         table.add_protocol(objc2::runtime::AnyProtocol::get(c"UISearchBarDelegate").unwrap());
+        table.add_method(sel!(settings:), appearance::settings as Cmd);
+        table.add_method(sel!(traitCollectionDidChange:), appearance::traits as Cmd);
+        table.add_method(sel!(updates:), update::open as Cmd);
         table.add_method(sel!(back:), back as Cmd);
         table.add_method(sel!(saved:), saved as Cmd);
         table.add_method(sel!(searchBarSearchButtonClicked:), search as Cmd);
+        table.add_method(
+            sel!(viewDidAppear:),
+            player::returned as extern "C-unwind" fn(Id, Sel, Bool),
+        );
         table.add_method(
             sel!(tableView:numberOfRowsInSection:),
             count as extern "C-unwind" fn(Id, Sel, Id, isize) -> isize,

@@ -1,5 +1,6 @@
 use super::video::Video;
 use super::*;
+use anime_sama::skip::{AutoSkip, Episode};
 use anime_sama::{Episodes, Host, Quality, Season};
 use std::collections::VecDeque;
 use std::{
@@ -62,6 +63,7 @@ pub struct Player {
     attempts: VecDeque<(Host, Quality)>,
     current: Option<(Host, Quality)>,
     controls: Controls,
+    credits: AutoSkip,
     selection: Option<Selection>,
     playback: Option<Playback>,
     title: Option<Title>,
@@ -79,6 +81,7 @@ impl Player {
             attempts: VecDeque::new(),
             current: None,
             controls: Controls::default(),
+            credits: AutoSkip::default(),
             selection: None,
             playback: None,
             title: None,
@@ -122,6 +125,11 @@ impl Player {
             return;
         }
         s.index = index;
+        let settings = ctx.data(|d| d.get_temp::<Settings>(Id::new("preferences")).unwrap_or_default());
+        self.credits = AutoSkip::new(
+            Episode::from_labels(&s.language, &episodes.labels, index),
+            settings.skip_intro, settings.skip_outro,
+        );
         let hosts: Vec<_> = episodes.hosts(index).collect();
         if self.source.is_some_and(|host| !hosts.contains(&host)) {
             self.source = None;
@@ -472,7 +480,7 @@ impl Player {
             }
         }
         if let Some(Playback::Playing(since)) = self.playback {
-            self.controls.update(ui, engine.mpv());
+            self.controls.update(ui, engine.mpv(), &mut self.credits);
             if !self.controls.started
                 && since.elapsed()
                     > Duration::from_secs(if self.attempts.is_empty() { 30 } else { 12 })
@@ -665,7 +673,7 @@ impl Controls {
                 .is_some_and(|t| t.elapsed() < Duration::from_millis(2400))
     }
 
-    fn update(&mut self, ui: &Ui, mpv: &libmpv2::Mpv) {
+    fn update(&mut self, ui: &Ui, mpv: &libmpv2::Mpv, credits: &mut AutoSkip) {
         let active = ui.input(|i| {
             i.pointer.delta() != Vec2::ZERO
                 || i.pointer.any_down()
@@ -694,6 +702,13 @@ impl Controls {
             self.ended = self.started && mpv.get_property("eof-reached").unwrap_or(false);
             self.paused = mpv.get_property("pause").unwrap_or(false);
             self.buffering = mpv.get_property("paused-for-cache").unwrap_or(false);
+            if self.started && !self.ended && !self.paused && !self.buffering && credits.active()
+                && let Some(target) = credits.tick(self.position, self.duration)
+                && mpv.command("seek", &[&target.to_string(), "absolute+exact"]).is_ok()
+            {
+                self.position = target;
+                self.last_progress = Some(Instant::now());
+            }
             if self.visible() {
                 self.volume = mpv.get_property("volume").unwrap_or(100.);
                 self.muted = mpv.get_property("mute").unwrap_or(false);
