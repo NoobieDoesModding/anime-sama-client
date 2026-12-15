@@ -37,8 +37,8 @@ Le projet est écrit en Rust, avec un noyau partagé entre les différents clien
 | Windows 10 / 11 x64 | Application disponible | [ZIP Windows](dist/Anime-Sama-Windows-x64.zip) |
 | Windows 7 SP1 x64 | Édition expérimentale | [ZIP Windows 7](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
 | Linux | Interface graphique et terminal | Compilation depuis les sources |
-| iOS 16+ | Prototype ARM64 non signé | [IPA iOS 16](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
-| iOS 10+ | Prototype ARM64 non signé | [IPA iOS 10](dist/Anime-Sama-iOS10-arm64-unsigned.ipa) |
+| iOS 16+ | en developpement. | en developpement (stade prototype) |
+| iOS 10+ | en developpement. | problèmes audio |
 
 Les archives mobiles sont des prototypes non publiés sur les magasins officiels. Elles doivent être signées avec un profil Apple ou Android adapté selon la plateforme.
 
@@ -73,13 +73,7 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 ```
 
 ### iOS
-
-Deux archives expérimentales sont proposées :
-
-- **iOS 16+** : édition moderne ARM64.
-- **iOS 10+** : édition historique, destinée aux appareils et outils ARM64 compatibles.
-
-Les archives sont non signées : elles ne peuvent pas être installées directement sur un appareil sans certificat et profil de provisionnement adaptés. Les appareils 32 bits ne sont pas concernés. Consultez [les instructions iOS](ios/README.md) avant toute compilation ou installation.
+Bientôt disponibles! 
 
 ### Windows
 
