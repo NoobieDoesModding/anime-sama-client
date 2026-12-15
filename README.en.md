@@ -6,7 +6,6 @@ An unofficial client for browsing the [Anime-Sama](https://anime-sama.tv/) catal
 
 The project is written in Rust, with a shared core used by the different clients. It was developed with AI assistance and reviewed and tested on the available project builds and platforms. Additional platforms may be supported in the future.
 
-> Anime-Sama is independent of this project. Always check the official website for content availability and applicable rights.
 
 ## Preview
 
@@ -33,11 +32,12 @@ The project is written in Rust, with a shared core used by the different clients
 
 | Platform | Status | Download or launch |
 | --- | --- | --- |
-| Android 6+ | Available app | [APK](dist/Anime-Sama-Android.apk) |
-| Windows 10 / 11 x64 | Available app | [Windows ZIP](dist/Anime-Sama-Windows-x64.zip) |
-| Windows 7 SP1 x64 | Experimental build | [Windows 7 ZIP](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
-| Linux | Desktop interface and terminal | [x86-64 binary](dist/anime-sama) |
-| iOS 16+ | Unsigned ARM64 prototype | [iOS 16 IPA](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
+| Android 6+ | Available app | Build from source |
+| Windows 10 / 11 x64 | Available app | Build from source |
+| Windows 7 SP1 x64 | Experimental build | Build from source |
+| Linux | Desktop interface and terminal | Build from source |
+| iOS 16+ | ARM64 prototype | Build from source |
+| iOS 10+ | In development | Known audio issue |
 
 The mobile archives are prototypes that are not published in official app stores. The Android APK is signed. The iOS IPA requires Apple signing before installation.
 
@@ -80,8 +80,9 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 
 The **iOS 16+** app includes thumbnails and a floating navigation bar. On iOS 26 or later, use **Réglages → Liquid Glass** to change the bar’s background. The same themes as on Android are available under **Réglages → Apparence**.
 
-The IPA requires an ARM64 device, a suitable certificate and a provisioning profile. See the [iOS build instructions](ios/README.md) before compiling or installing.
+The **iOS 10+** version is still in development and has a known audio issue.
 
+The IPA requires an ARM64 device, a suitable certificate and a provisioning profile. See the [iOS build instructions](ios/README.md) before compiling or installing.
 ### Windows
 
 Extract the ZIP into a dedicated folder, then launch `anime-sama.exe`.

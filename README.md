@@ -6,7 +6,6 @@ Un client non officiel pour parcourir le catalogue [Anime-Sama](https://anime-sa
 
 Le projet est écrit en Rust, avec un noyau partagé entre les différents clients. Il a été réalisé avec l’assistance de l’intelligence artificielle, puis vérifié et testé sur le projet et les plateformes disponibles. D’autres plateformes pourront être prises en charge ultérieurement.
 
-> Anime-Sama est indépendant de ce projet. Consultez toujours le site officiel pour vérifier les disponibilités et les droits associés au contenu.
 
 ## Aperçu
 
@@ -33,11 +32,12 @@ Le projet est écrit en Rust, avec un noyau partagé entre les différents clien
 
 | Plateforme | État | Téléchargement ou lancement |
 | --- | --- | --- |
-| Android 6 et plus | Application disponible | [APK](dist/Anime-Sama-Android.apk) |
-| Windows 10 / 11 x64 | Application disponible | [ZIP Windows](dist/Anime-Sama-Windows-x64.zip) |
-| Windows 7 SP1 x64 | Édition expérimentale | [ZIP Windows 7](dist/Anime-Sama-Windows-7-x64-experimental.zip) |
-| Linux | Interface graphique et terminal | [Exécutable x86-64](dist/anime-sama) |
-| iOS 16+ | Prototype ARM64 non signé | [IPA iOS 16](dist/Anime-Sama-iOS16-arm64-unsigned.ipa) |
+| Android 6 et plus | Application disponible | Compilation depuis les sources |
+| Windows 10 / 11 x64 | Application disponible | Compilation depuis les sources |
+| Windows 7 SP1 x64 | Édition expérimentale | Compilation depuis les sources |
+| Linux | Interface graphique et terminal | Compilation depuis les sources |
+| iOS 16+ | Prototype ARM64 | Compilation depuis les sources |
+| iOS 10+ | En développement | Problème audio connu |
 
 Les archives mobiles sont des prototypes non publiés sur les magasins officiels. L’APK Android est signé. L’IPA iOS nécessite une signature Apple avant installation.
 
@@ -79,6 +79,8 @@ cargo test --locked --manifest-path android/native/Cargo.toml
 ### iOS
 
 L’application pour **iOS 16+** propose une barre flottante et des vignettes. Sur iOS 26 ou plus récent, **Réglages → Liquid Glass** change le fond de la barre. Vous trouverez les mêmes thèmes que sur Android dans **Réglages → Apparence**.
+
+La version **iOS 10+** est encore en développement et présente un problème audio connu.
 
 L’IPA nécessite un appareil ARM64, un certificat et un profil de provisionnement adaptés. Consultez les [instructions iOS](ios/README.md) avant toute compilation ou installation.
 
