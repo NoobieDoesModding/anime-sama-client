@@ -1,4 +1,4 @@
-//! Shared UIKit appearance for the two iOS editions.
+//! UIKit appearance and system theme changes.
 use super::*;
 use std::cell::Cell;
 
@@ -40,11 +40,8 @@ pub(super) fn select(id: u8) {
 fn night(win: Id) -> bool {
     unsafe {
         let traits: Id = msg_send![win, traitCollection];
-        let supported: Bool = msg_send![traits,respondsToSelector:sel!(userInterfaceStyle)];
-        supported.as_bool() && {
-            let style: isize = msg_send![traits, userInterfaceStyle];
-            style == 2
-        }
+        let style: isize = msg_send![traits, userInterfaceStyle];
+        style == 2
     }
 }
 
@@ -52,17 +49,12 @@ fn apply(id: u8) {
     let win = APP.with_borrow(|a| a.window);
     MODE.set(id);
     unsafe {
-        // Before iOS 13 only the explicit palette and bar styles are available.
-        let supported: Bool =
-            msg_send![win,respondsToSelector:sel!(setOverrideUserInterfaceStyle:)];
-        if supported.as_bool() {
-            let style = match id {
-                theme::AUTO => 0isize,
-                _ if theme::resolve(id, false).dark => 2,
-                _ => 1,
-            };
-            let _: () = msg_send![win,setOverrideUserInterfaceStyle:style];
-        }
+        let style = match id {
+            theme::AUTO => 0isize,
+            _ if theme::resolve(id, false).dark => 2,
+            _ => 1,
+        };
+        let _: () = msg_send![win,setOverrideUserInterfaceStyle:style];
     }
     paint(theme::resolve(id, night(win)));
 }
@@ -92,18 +84,6 @@ fn paint(p: &'static theme::Palette) {
         let _: () = msg_send![win,setTintColor:color(p.accent)];
         let _: () = msg_send![table,setBackgroundColor:color(p.background)];
         let _: () = msg_send![table,setSeparatorColor:color(p.panel)];
-        #[cfg(not(feature = "modern"))]
-        {
-            let nav: Id = msg_send![vc, navigationController];
-            let bar: Id = msg_send![nav, navigationBar];
-            let search: Id = msg_send![table, tableHeaderView];
-            for v in [bar, search] {
-                let _: () = msg_send![v,setBarStyle:if p.dark {1isize} else {0isize}];
-                let _: () = msg_send![v,setBarTintColor:color(p.surface)];
-                let _: () = msg_send![v,setTintColor:color(p.accent)];
-            }
-        }
-        #[cfg(feature = "modern")]
         modern::apply();
     }
 }
@@ -112,10 +92,9 @@ pub(super) extern "C-unwind" fn settings(_: Id, _: Sel, _: Id) {
     APP.with_borrow_mut(|a| {
         a.generation += 1;
         a.busy = false;
-        if matches!(
-            a.pages.last().and_then(|p| p.1.first()),
-            Some(Row(_, _, Action::Theme(_) | Action::ToggleUpdates))
-        ) {
+        if a.pages.last().is_some_and(|p| {
+            p.0 == "Apparence" || matches!(p.1.first(), Some(Row(_, _, Action::ToggleUpdates)))
+        }) {
             a.pages.pop();
         }
         if !matches!(
@@ -126,19 +105,7 @@ pub(super) extern "C-unwind" fn settings(_: Id, _: Sel, _: Id) {
         }
     });
     render();
-    top();
-}
-
-pub(super) fn top() {
-    #[cfg(feature = "modern")]
     modern::top();
-    #[cfg(not(feature = "modern"))]
-    unsafe {
-        let table: Id = msg_send![APP.with_borrow(|a| a.controller), tableView];
-        let path: Id = msg_send![class!(NSIndexPath),indexPathForRow:0isize,inSection:0isize];
-        let _: () =
-            msg_send![table,scrollToRowAtIndexPath:path,atScrollPosition:1isize,animated:Bool::NO];
-    }
 }
 
 pub(super) fn preview(action: &Action) -> Option<(u8, bool)> {

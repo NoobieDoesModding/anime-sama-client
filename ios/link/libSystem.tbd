@@ -60,6 +60,7 @@ exports:
                _mmap,
                _munmap,
                _open,
+               _read,
                _opendir,
                _poll,
                _posix_memalign,

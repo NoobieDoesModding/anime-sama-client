@@ -1,13 +1,9 @@
-//! Shared by both UI editions. Unsigned IPAs are handed to the system share
+//! Unsigned IPAs are handed to the system share
 //! sheet for signing outside the app. No provisioning credentials are used.
 use super::*;
 use anime_sama::updates::{self, Edition, Release, VERSION};
 
-const EDITION: Edition = if cfg!(feature = "modern") {
-    Edition::Ios16
-} else {
-    Edition::Ios10
-};
+const EDITION: Edition = Edition::Ios16;
 const DISABLED: &str = "updates.disabled";
 const CHECKED: &str = "updates.lastCheck";
 #[derive(Default)]
@@ -103,7 +99,6 @@ pub(super) extern "C-unwind" fn open(_: Id, _: Sel, _: Id) {
         }
     });
     refresh();
-    #[cfg(feature = "modern")]
     modern::top();
 }
 
@@ -232,13 +227,13 @@ extern "C" fn finish(ptr: *mut c_void) {
         refresh();
     }
     if let Some(bytes) = package
-        && !share(&bytes)
+        && !share(EDITION.file(), &bytes)
     {
         STATUS.with_borrow_mut(|s| s.message = "Reviens ici pour exporter l’IPA.".into());
         refresh();
     }
 }
-fn share(bytes: &[u8]) -> bool {
+pub(super) fn share(name: &str, bytes: &[u8]) -> bool {
     let vc = APP.with_borrow(|a| a.controller);
     if vc.is_null() {
         return false;
@@ -250,7 +245,7 @@ fn share(bytes: &[u8]) -> bool {
         }
         let manager: Id = msg_send![class!(NSFileManager), defaultManager];
         let temp: Id = msg_send![manager, temporaryDirectory];
-        let file: Id = msg_send![temp,URLByAppendingPathComponent:ns(EDITION.file())];
+        let file: Id = msg_send![temp,URLByAppendingPathComponent:ns(name)];
         let data: Id = msg_send![class!(NSData),dataWithBytes:bytes.as_ptr().cast::<c_void>(),length:bytes.len()];
         let ok: Bool = msg_send![data,writeToURL:file,atomically:Bool::YES];
         if !ok.as_bool() {

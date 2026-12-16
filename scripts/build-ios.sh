@@ -2,28 +2,32 @@
 # Produce an unsigned, device-only PoC. No certificates are read or installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ ${1:-modern} != modern || $# -gt 1 ]]; then
-    echo "usage: $0 [modern]" >&2
+if (( $# )); then
+    echo "usage: $0" >&2
     exit 2
 fi
 min=16.0
 sdk=26.0
 export IPHONEOS_DEPLOYMENT_TARGET="$min"
-export CARGO_TARGET_DIR="$PWD/target/ios/modern"
+export CARGO_TARGET_DIR="$PWD/target/ios"
 lib="$CARGO_TARGET_DIR/aarch64-apple-ios/release/libanime_sama_ios.a"
 mkdir -p dist "$CARGO_TARGET_DIR"
 tmp=$(mktemp -d "$CARGO_TARGET_DIR/package.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Payload/AnimeSama.app"
 mkdir -p "$app"
-cp ios/Info-modern.plist "$app/Info.plist"
+cp ios/Info.plist "$app/Info.plist"
 cp -R "ios/Assets.xcassets" "$app/Assets.xcassets"
 cp "assets/anime-sama-icon-1024.png" "$app/AppIcon.png"
 cp assets/themes/theme*@3x.png "$app/"
+cp assets/Lato-Bold.ttf assets/bebas/BebasNeue-Regular.ttf "$app/"
+cp assets/OFL.txt "$app/Lato-OFL.txt"
+cp assets/bebas/OFL.txt "$app/Bebas-Neue-OFL.txt"
+cp assets/anime-sama-logo.png "$app/Brand.png"
 bin="$app/AnimeSama"
 out="$PWD/dist/Anime-Sama-iOS${min%.*}-arm64-unsigned.ipa"
 build() {
-    cargo build --manifest-path ios/Cargo.toml --release --locked --target aarch64-apple-ios --features modern
+    cargo build --manifest-path ios/Cargo.toml --release --locked --target aarch64-apple-ios
 }
 case "$(uname -s)" in
 Darwin)

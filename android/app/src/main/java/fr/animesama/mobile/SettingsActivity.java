@@ -22,7 +22,7 @@ public final class SettingsActivity extends Screen {
         pad(header, 12, 8);
         header.addView(iconButton(R.drawable.back, "Retour", v -> finish()), size(48, 48));
         space(header, 10);
-        header.addView(text("Paramètres", 24, INK, true), share(48));
+        header.addView(text("Réglages", 24, INK, true), share(48));
         root.addView(header, size(MATCH, WRAP));
 
         ScrollView scroll = new ScrollView(this);

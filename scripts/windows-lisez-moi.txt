@@ -17,7 +17,6 @@ Le bouton Par défaut conserve votre liste.
 La vérification quotidienne sur GitHub se désactive dans les paramètres.
 Vous pouvez aussi cliquer sur Vérifier maintenant. Installez les mises à
 jour dans un dossier accessible en écriture et relancez l'application.
-L'édition Windows 7 conserve le lecteur installé.
 
 Le mode Auto privilégie Uqload puis Vidmoly selon les sources disponibles.
 Il vise 720p si possible. Après huit secondes de blocage, il tente un débit
@@ -50,3 +49,8 @@ fermeture normale dans %LOCALAPPDATA%\anime-sama\library.sqlite3.
 Pour sauvegarder aussi votre progression, copiez le dossier anime-sama
 complet après avoir fermé le logiciel. La lecture automatique de l'épisode
 suivant se désactive dans les paramètres.
+
+Dans Ma liste > Historique, déposez une sauvegarde JSON Anime-Sama ou collez
+son chemin, puis cliquez sur Importer. Les favoris et les positions de
+lecture existantes sont conservés. Pour exporter l’historique, indiquez
+un nouveau chemin de fichier JSON. Les positions restent dans SQLite.

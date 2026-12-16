@@ -28,7 +28,7 @@ public final class PlayerActivity extends Screen {
     private TextView resolution;
     private long position;
     private long skipSession;
-    private boolean skipFinished;
+    private boolean skipFinished, recorded;
     private final Runnable checkCredits = new Runnable() {
         @Override public void run() {
             if (player == null || !player.isPlaying() || skipSession == 0 || skipFinished) return;
@@ -134,6 +134,10 @@ public final class PlayerActivity extends Screen {
             @Override public void onIsPlayingChanged(boolean playing) {
                 if (player != engine) return;
                 video.removeCallbacks(checkCredits);
+                if (playing && !recorded) {
+                    recorded = true;
+                    History.update(PlayerActivity.this, getIntent().getStringExtra("history"), null, null, null);
+                }
                 if (playing && skipSession != 0 && !skipFinished) video.post(checkCredits);
             }
             @Override public void onVideoSizeChanged(VideoSize size) {

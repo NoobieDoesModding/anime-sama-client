@@ -9,6 +9,8 @@ use objc2::{
 use std::cell::Cell;
 
 mod covers;
+use crate::catalogue::{Card, Panel};
+use panels::{Size, bind_header, font, panel_row, rounded};
 const PREF: &str = "appearance.liquidGlass.v1";
 
 unsafe extern "C" {
@@ -28,7 +30,10 @@ struct Chrome {
     title: Id,
     back: Id,
     dock: Id,
-    buttons: [Id; 3],
+    buttons: [Id; 4],
+    brand: Id,
+    gear: Id,
+    find: Id,
     search: Id,
 }
 
@@ -64,6 +69,11 @@ pub(super) fn apply() {
         let view: Id = msg_send![dock, superview];
         let _: () = msg_send![view,setBackgroundColor:color(p.background)];
         let _: () = msg_send![views.title,setTextColor:color(p.ink)];
+        let _: () = msg_send![views.brand,setTintColor:color(p.accent)];
+        for b in [views.back, views.gear, views.find] {
+            let _: () = msg_send![b,setTintColor:color(p.ink)];
+            let _: () = msg_send![b,setBackgroundColor:color(p.surface)];
+        }
         let field: Id = msg_send![views.search, searchTextField];
         let _: () = msg_send![field,setBackgroundColor:color(p.surface)];
         let _: () = msg_send![field,setTextColor:color(p.ink)];
@@ -108,18 +118,124 @@ fn is_settings() -> bool {
             Some(Row(
                 _,
                 _,
-                Action::Appearance | Action::Theme(_) | Action::ToggleUpdates
+                Action::Appearance | Action::Panel(Panel::Themes(_)) | Action::ToggleUpdates
             ))
         )
     })
 }
+// Keep the cached discovery page, but discard transient detail stacks on tab changes.
+fn root() {
+    APP.with_borrow_mut(|a| {
+        a.generation += 1;
+        a.busy = false;
+        let keep = usize::from(a.pages.first().is_some_and(|p| p.0 == "Anime-Sama"));
+        a.pages.truncate(keep);
+    })
+}
 extern "C-unwind" fn home(_: Id, _: Sel, _: Id) {
-    APP.with_borrow_mut(|a| a.pages.clear());
-    perform(Action::Home);
+    root();
+    if APP.with_borrow(|a| a.pages.is_empty()) {
+        perform(Action::Home);
+    } else {
+        render();
+        top();
+    }
 }
 extern "C-unwind" fn list(vc: Id, cmd: Sel, sender: Id) {
+    root();
     saved(vc, cmd, sender);
     top();
+}
+extern "C-unwind" fn latest(_: Id, _: Sel, _: Id) {
+    root();
+    perform(Action::Latest);
+}
+extern "C-unwind" fn catalogue_tab(_: Id, _: Sel, _: Id) {
+    if is_catalogue() {
+        focus_search();
+        return;
+    }
+    root();
+    if let Some(v) = VIEWS.get() {
+        unsafe {
+            let _: () = msg_send![v.search,setText:ns("")];
+        }
+    }
+    perform(Action::Search(String::new(), 1));
+}
+fn is_catalogue() -> bool {
+    APP.with_borrow(|a| {
+        a.pages
+            .last()
+            .is_some_and(|p| p.0 == "Catalogue" || p.0.starts_with("Recherche · "))
+    })
+}
+fn focus_search() {
+    if let Some(v) = VIEWS.get() {
+        top();
+        unsafe {
+            let _: Bool = msg_send![v.search, becomeFirstResponder];
+        }
+    }
+}
+extern "C-unwind" fn find(_: Id, _: Sel, _: Id) {
+    if !is_catalogue() {
+        root();
+        APP.with_borrow_mut(|a| {
+            a.pages.push(Page(
+                "Catalogue".into(),
+                vec![Row(
+                    "Rechercher un anime".into(),
+                    "Saisis un titre ou ouvre le catalogue complet.".into(),
+                    Action::Search(String::new(), 1),
+                )],
+            ))
+        });
+        render();
+    }
+    focus_search();
+}
+
+pub(super) fn panel_cell(table: Id, i: usize) -> Option<Id> {
+    let (label, hint, model) = APP.with_borrow(|a| {
+        let Row(label, hint, Action::Panel(panel)) = a.pages.last()?.1.get(i)? else {
+            return None;
+        };
+        Some((label.clone(), hint.clone(), panel.clone()))
+    })?;
+    Some(panel_row(table, i, &label, &hint, &model))
+}
+
+// Store optional artwork separately to preserve the saved.v1 format.
+pub(super) fn saved_image(slug: &str) -> Option<Url> {
+    unsafe {
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let value: Id = msg_send![defaults,stringForKey:ns(&format!("saved.cover.{slug}"))];
+        Url::parse(&text(value)).ok()
+    }
+}
+pub(super) fn remember_image(slug: &str, page: Option<&Page>, saving: bool) {
+    unsafe {
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let key = ns(&format!("saved.cover.{slug}"));
+        if !saving {
+            let _: () = msg_send![defaults,removeObjectForKey:key];
+        } else if let Some(Row(_, _, Action::Panel(Panel::Banner(Some(image))))) =
+            page.and_then(|p| p.1.first())
+        {
+            let _: () = msg_send![defaults,setObject:ns(image.as_str()),forKey:key];
+        }
+    }
+}
+
+// Do not rebuild the discovery shelves or cancel thumbnail loads while
+// resolving a tap on a card, season or episode.
+pub(super) fn loading() {
+    if let Some(v) = VIEWS.get() {
+        unsafe {
+            let _: () = msg_send![v.title,setText:ns("Chargement…")];
+        }
+    }
 }
 
 pub(super) fn update(title: &str) {
@@ -130,32 +246,50 @@ pub(super) fn update(title: &str) {
     unsafe {
         let _: () = msg_send![v.title,setText:ns(title)];
         let _: () = msg_send![v.back,setHidden:Bool::new(depth<2)];
+        let _: () = msg_send![v.brand,setHidden:Bool::new(depth>=2)];
+        let _: () = msg_send![v.gear,setHidden:Bool::new(settings)];
+        let _: () = msg_send![v.find,setHidden:Bool::new(settings || is_catalogue())];
         let table: Id = msg_send![APP.with_borrow(|a| a.controller), tableView];
         let old: Id = msg_send![table, tableHeaderView];
-        let header = if settings { null_mut() } else { v.search };
+        let header = if is_catalogue() { v.search } else { null_mut() };
         if header != old {
             let _: () = msg_send![table,setTableHeaderView:header];
         }
-        let _: Bool = msg_send![v.search, resignFirstResponder];
+        if header.is_null() {
+            let _: Bool = msg_send![v.search, resignFirstResponder];
+        }
         style_tabs(v);
     }
 }
 
 fn style_tabs(v: Chrome) {
-    let selected = if is_settings() {
-        2
-    } else if APP.with_borrow(|a| a.pages.last().is_some_and(|p| p.0 == "Ma liste")) {
-        1
-    } else {
-        0
-    };
+    let selected = APP.with_borrow(|a| {
+        a.pages
+            .iter()
+            .rev()
+            .find_map(|page| match page.0.as_str() {
+                "Catalogue" => Some(1),
+                "Épisodes" => Some(2),
+                "Ma liste" => Some(3),
+                s if s.starts_with("Recherche · ") => Some(1),
+                _ => None,
+            })
+            .unwrap_or(0)
+    });
     let p = palette();
     unsafe {
         let clear: Id = msg_send![class!(UIColor), clearColor];
         for (i, b) in v.buttons.into_iter().enumerate() {
             let active = i == selected;
-            let _: () = msg_send![b,setTintColor:color(if active {p.accent} else {p.muted})];
-            let _: () = msg_send![b,setBackgroundColor:if active {color(p.panel)} else {clear}];
+            let fg = if active {
+                if p.dark { p.background } else { "#FFFFFF" }
+            } else {
+                p.muted
+            };
+            let _: () = msg_send![b,setTintColor:color(fg)];
+            let caption: Id = msg_send![b,viewWithTag:90isize];
+            let _: () = msg_send![caption,setTextColor:color(fg)];
+            let _: () = msg_send![b,setBackgroundColor:if active {color(p.accent)} else {clear}];
             let _: () = msg_send![b,setAccessibilityTraits:if active {1u64 | (1<<3)}else{1u64}];
         }
     }
@@ -220,13 +354,17 @@ fn style_cell(cell: Id, config: Id, selected: bool) {
     unsafe {
         let title: Id = msg_send![config, textProperties];
         let detail: Id = msg_send![config, secondaryTextProperties];
+        let _: () = msg_send![title,setFont:font("Lato-Bold",17.)];
         let _: () = msg_send![title,setColor:color(if selected {p.accent} else {p.ink})];
         let _: () = msg_send![detail,setColor:color(p.muted)];
+        let _: () = msg_send![config,setDirectionalLayoutMargins:Directional(15.,26.,15.,20.)];
         let _: () = msg_send![cell,setContentConfiguration:config];
         let bg: Id = msg_send![
             class!(UIBackgroundConfiguration),
             listGroupedCellConfiguration
         ];
+        let _: () = msg_send![bg,setCornerRadius:16f64];
+        let _: () = msg_send![bg,setBackgroundInsets:Directional(3.,12.,3.,12.)];
         let _: () = msg_send![bg,setBackgroundColor:color(if selected {p.panel} else {p.surface})];
         let _: () = msg_send![cell,setBackgroundConfiguration:bg];
     }
@@ -242,7 +380,10 @@ fn symbol(i: usize) -> Option<&'static str> {
             Action::DownloadUpdate => "arrow.down.circle.fill",
             Action::ToggleUpdates => "clock",
             Action::Details(_, None) => "film",
-            Action::Episodes(_) => "rectangle.stack",
+            Action::Episodes(..) => "rectangle.stack",
+            Action::History => "clock.arrow.circlepath",
+            Action::ExportHistory => "square.and.arrow.up",
+            Action::ImportHistory => "square.and.arrow.down",
             Action::Play(..) => "play.circle.fill",
             Action::Search(..) => "arrow.right.circle",
             _ => return None,
@@ -270,8 +411,10 @@ pub(super) fn row(
         } else if let Some(name) = symbol(i) {
             let image: Id = msg_send![class!(UIImage),systemImageNamed:ns(name)];
             let _: () = msg_send![config,setImage:image];
-        } else {
-            covers::configure(config, i);
+        }
+        if title == "Synopsis" {
+            let props: Id = msg_send![config, secondaryTextProperties];
+            let _: () = msg_send![props,setNumberOfLines:0isize];
         }
         style_cell(c, config, accessory == 3);
         let _: () = msg_send![c,setAccessoryType:accessory];
@@ -304,22 +447,20 @@ fn add(parent: Id, child: Id) {
         let _: () = msg_send![parent,addSubview:child];
     }
 }
-fn button(vc: Id, name: &str, symbol: &str, action: Sel) -> Id {
+mod panels;
+
+fn icon_button(vc: Id, name: &str, symbol: &str, action: Sel) -> Id {
     unsafe {
         let b: Id = msg_send![class!(UIButton),buttonWithType:1isize];
         let icon: Id = msg_send![class!(UIImage),systemImageNamed:ns(symbol)];
-        let config: Id = msg_send![class!(UIButtonConfiguration), plainButtonConfiguration];
-        let _: () = msg_send![config,setImage:icon];
-        if name != "Retour" {
-            let _: () = msg_send![config,setTitle:ns(name)];
-            let _: () = msg_send![config,setImagePlacement:1usize];
-            let _: () = msg_send![config,setImagePadding:2f64];
-            let _: () = msg_send![config,setButtonSize:2isize];
-            let _: () = msg_send![config,setContentInsets:Directional(2.,2.,2.,2.)];
-        }
-        let _: () = msg_send![b,setConfiguration:config];
+        let _: () = msg_send![b,setImage:icon,forState:0usize];
         let _: () = msg_send![b,setAccessibilityLabel:ns(name)];
         let _: () = msg_send![b,addTarget:vc,action:action,forControlEvents:64usize];
+        rounded(b, 22.);
+        let width: Id = msg_send![anchor!(b,widthAnchor),constraintEqualToConstant:44f64];
+        let _: () = msg_send![width,setPriority:999f32];
+        let _: () = msg_send![width,setActive:Bool::YES];
+        size(anchor!(b, heightAnchor), 44.);
         b
     }
 }
@@ -337,19 +478,20 @@ fn layout(root: Id, vc: Id) -> Chrome {
         let view: Id = msg_send![root, view];
         let safe: Id = msg_send![view, safeAreaLayoutGuide];
         let header: Id = msg_send![class!(UIStackView), new];
-        let back = button(vc, "Retour", "chevron.left", sel!(back:));
+        let back = icon_button(vc, "Retour", "chevron.left", sel!(back:));
+        let gear = icon_button(vc, "Réglages", "slider.horizontal.3", sel!(settings:));
+        let find = icon_button(vc, "Rechercher", "magnifyingglass", sel!(find:));
+        let brand = bind_header();
         let title: Id = msg_send![class!(UILabel), new];
-        let font: Id = msg_send![class!(UIFont),boldSystemFontOfSize:26f64];
-        let _: () = msg_send![title,setFont:font];
+        let _: () = msg_send![title,setFont:font("Lato-Bold",23.)];
         let _: () = msg_send![title,setAdjustsFontSizeToFitWidth:Bool::YES];
-        let _: () = msg_send![title,setMinimumScaleFactor:0.75f64];
-        let _: () = msg_send![header,addArrangedSubview:back];
-        let _: () = msg_send![header,addArrangedSubview:title];
-        let _: () = msg_send![header,setSpacing:4f64];
-        // UIStackView collapses the back button to zero width on the home page.
-        let width: Id = msg_send![anchor!(back, widthAnchor),constraintEqualToConstant:44f64];
-        let _: () = msg_send![width,setPriority:999f32];
-        let _: () = msg_send![width,setActive:Bool::YES];
+        let _: () = msg_send![title,setMinimumScaleFactor:0.72f64];
+        let _: () = msg_send![header,setAlignment:3isize];
+        for child in [back, brand, title, gear, find] {
+            let _: () = msg_send![header,addArrangedSubview:child];
+        }
+        let _: () = msg_send![header,setSpacing:7f64];
+        let _: () = msg_send![back,setHidden:Bool::YES];
         add(view, header);
         pin(anchor!(header, topAnchor), anchor!(safe, topAnchor), 4.);
         pin(
@@ -362,7 +504,7 @@ fn layout(root: Id, vc: Id) -> Chrome {
             anchor!(safe, trailingAnchor),
             -18.,
         );
-        size(anchor!(header, heightAnchor), 48.);
+        size(anchor!(header, heightAnchor), 56.);
         let _: () = msg_send![root,addChildViewController:vc];
         let table: Id = msg_send![vc, tableView];
         add(view, table);
@@ -382,7 +524,9 @@ fn layout(root: Id, vc: Id) -> Chrome {
             anchor!(view, bottomAnchor),
             0.,
         );
-        let _: () = msg_send![table,setContentInset:Insets(0.,0.,90.,0.)];
+        let _: () = msg_send![table,setContentInset:Insets(0.,0.,94.,0.)];
+        let _: () = msg_send![table,setSeparatorStyle:0isize];
+        let _: () = msg_send![table,setCellLayoutMarginsFollowReadableWidth:Bool::NO];
         let _: () = msg_send![table,setKeyboardDismissMode:1isize];
         let _: () = msg_send![table,setRowHeight:-1f64];
         let _: () = msg_send![table,setEstimatedRowHeight:76f64];
@@ -408,10 +552,10 @@ fn layout(root: Id, vc: Id) -> Chrome {
         );
         size(anchor!(dock, heightAnchor), 68.);
         let width = anchor!(dock, widthAnchor);
-        let limit: Id = msg_send![width,constraintLessThanOrEqualToConstant:380f64];
+        let limit: Id = msg_send![width,constraintLessThanOrEqualToConstant:420f64];
         let _: () = msg_send![limit,setActive:Bool::YES];
         let fit: Id =
-            msg_send![width,constraintEqualToAnchor:anchor!(safe,widthAnchor),constant:-28f64];
+            msg_send![width,constraintEqualToAnchor:anchor!(safe,widthAnchor),constant:-24f64];
         let _: () = msg_send![fit,setPriority:999f32];
         let _: () = msg_send![fit,setActive:Bool::YES];
         let layer: Id = msg_send![dock, layer];
@@ -421,11 +565,11 @@ fn layout(root: Id, vc: Id) -> Chrome {
         let stack: Id = msg_send![class!(UIStackView), new];
         add(content, stack);
         let _: () = msg_send![stack,setDistribution:1isize];
-        pin(anchor!(stack, topAnchor), anchor!(content, topAnchor), 2.);
+        pin(anchor!(stack, topAnchor), anchor!(content, topAnchor), 5.);
         pin(
             anchor!(stack, bottomAnchor),
             anchor!(content, bottomAnchor),
-            -2.,
+            -5.,
         );
         pin(
             anchor!(stack, leadingAnchor),
@@ -438,9 +582,10 @@ fn layout(root: Id, vc: Id) -> Chrome {
             -6.,
         );
         let buttons = [
-            button(vc, "Accueil", "house.fill", sel!(home:)),
-            button(vc, "Ma liste", "bookmark.fill", sel!(list:)),
-            button(vc, "Réglages", "gearshape.fill", sel!(settings:)),
+            panels::tab(vc, "Découvrir", "safari", sel!(home:)),
+            panels::tab(vc, "Catalogue", "square.grid.2x2", sel!(catalogue:)),
+            panels::tab(vc, "Épisodes", "bolt", sel!(latest:)),
+            panels::tab(vc, "Ma liste", "bookmark", sel!(list:)),
         ];
         for b in buttons {
             let layer: Id = msg_send![b, layer];
@@ -452,6 +597,9 @@ fn layout(root: Id, vc: Id) -> Chrome {
         }
         Chrome {
             title,
+            brand,
+            gear,
+            find,
             back,
             dock,
             buttons,
@@ -466,7 +614,7 @@ extern "C-unwind" fn connect(_: Id, _: Sel, scene: Id, _: Id, _: Id) {
         let win: Id = msg_send![alloc,initWithWindowScene:scene];
         let root: Id = msg_send![class!(UIViewController), new];
         let alloc: Id = msg_send![class!(AnimeTable), alloc];
-        let vc: Id = msg_send![alloc,initWithStyle:2isize];
+        let vc: Id = msg_send![alloc,initWithStyle:0isize];
         let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
         let raw: Id = msg_send![defaults,stringForKey:ns("saved.v1")];
         let saved = serde_json::from_str(&text(raw)).unwrap_or_default();
@@ -509,9 +657,13 @@ extern "C-unwind" fn disconnect(_: Id, _: Sel, _: Id) {
 }
 pub(super) fn register(table: &mut ClassBuilder) {
     // Selectors and signatures match UIControl, NSNotificationCenter and
-    // UIWindowSceneDelegate. Scene creation is configured in Info-modern.plist.
+    // UIWindowSceneDelegate. Scene creation is configured in Info.plist.
     unsafe {
+        panels::register(table);
         table.add_method(sel!(home:), home as Cmd);
+        table.add_method(sel!(catalogue:), catalogue_tab as Cmd);
+        table.add_method(sel!(latest:), latest as Cmd);
+        table.add_method(sel!(find:), find as Cmd);
         table.add_method(sel!(list:), list as Cmd);
         table.add_method(sel!(toggleGlass:), toggle as Cmd);
         table.add_method(sel!(transparencyChanged:), accessibility as Cmd);

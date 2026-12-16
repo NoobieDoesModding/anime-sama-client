@@ -236,9 +236,7 @@ pub fn stage(release: &Release, progress: impl FnMut(u64)) -> io::Result<()> {
             .tempdir_in(dir)?;
         let mut archive = zip::ZipArchive::new(download.reopen()?)?;
         // Never extract paths or scripts from the archive.
-        let with_dll = crate::edition() != updates::Edition::Windows7;
-        let names = ["anime-sama.exe", "libmpv-2.dll"];
-        for &name in &names[..if with_dll { 2 } else { 1 }] {
+        for name in ["anime-sama.exe", "libmpv-2.dll"] {
             let item = archive.by_name(name)?;
             let len = item.size();
             if !item.is_file() || !(1024..=256 * 1024 * 1024).contains(&len) {
@@ -254,7 +252,7 @@ pub fn stage(release: &Release, progress: impl FnMut(u64)) -> io::Result<()> {
         if *closing {
             return Err(io::Error::other("Installation cancelled"));
         }
-        swap_windows(&exe, stage, with_dll)?;
+        swap_windows(&exe, stage)?;
     }
     #[cfg(not(windows))]
     install_linux(&exe, download)?;
@@ -279,7 +277,7 @@ fn install_linux(exe: &Path, download: tempfile::NamedTempFile) -> io::Result<()
 // Rename the previous portable installation on the same volume. Keep the
 // rollback files if a sharing violation prevents restoration.
 #[cfg(any(windows, test))]
-fn swap_windows(exe: &Path, stage: tempfile::TempDir, with_dll: bool) -> io::Result<()> {
+fn swap_windows(exe: &Path, stage: tempfile::TempDir) -> io::Result<()> {
     let dll = exe.with_file_name("libmpv-2.dll");
     let old_exe = stage.path().join("previous.exe");
     let old_dll = stage.path().join("previous.dll");
@@ -287,12 +285,10 @@ fn swap_windows(exe: &Path, stage: tempfile::TempDir, with_dll: bool) -> io::Res
     let result = (|| {
         fs::rename(exe, &old_exe)?;
         moved = 1;
-        if with_dll {
-            fs::rename(&dll, &old_dll)?;
-            moved = 2;
-            fs::rename(stage.path().join("libmpv-2.dll"), &dll)?;
-            moved = 3;
-        }
+        fs::rename(&dll, &old_dll)?;
+        moved = 2;
+        fs::rename(stage.path().join("libmpv-2.dll"), &dll)?;
+        moved = 3;
         fs::rename(stage.path().join("anime-sama.exe"), exe)
     })();
     if result.is_err() {
@@ -324,13 +320,16 @@ fn portable_update_restores_pair_if_installation_fails() {
     let dll = root.path().join("libmpv-2.dll");
     fs::write(&exe, "old").unwrap();
     fs::write(&dll, "old").unwrap();
-    for success in [false, true] {
+    for (has_exe, has_dll) in [(true, false), (false, true), (true, true)] {
         let stage = tempfile::tempdir_in(root.path()).unwrap();
-        fs::write(stage.path().join("libmpv-2.dll"), "new").unwrap();
-        if success {
+        if has_dll {
+            fs::write(stage.path().join("libmpv-2.dll"), "new").unwrap();
+        }
+        if has_exe {
             fs::write(stage.path().join("anime-sama.exe"), "new").unwrap();
         }
-        assert_eq!(swap_windows(&exe, stage, true).is_ok(), success);
+        let success = has_exe && has_dll;
+        assert_eq!(swap_windows(&exe, stage).is_ok(), success);
         for f in [&exe, &dll] {
             assert_eq!(
                 fs::read_to_string(f).unwrap(),
@@ -338,12 +337,6 @@ fn portable_update_restores_pair_if_installation_fails() {
             );
         }
     }
-
-    let stage = tempfile::tempdir_in(root.path()).unwrap();
-    fs::write(stage.path().join("anime-sama.exe"), "legacy").unwrap();
-    swap_windows(&exe, stage, false).unwrap();
-    assert_eq!(fs::read_to_string(exe).unwrap(), "legacy");
-    assert_eq!(fs::read_to_string(dll).unwrap(), "new");
 }
 
 #[cfg(all(test, target_os = "linux", target_arch = "x86_64"))]

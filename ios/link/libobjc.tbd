@@ -11,6 +11,7 @@ exports:
                _objc_autoreleasePoolPop,
                _objc_autoreleasePoolPush,
                _objc_getClass,
+               _object_getClass,
                _objc_msgSend,
                _objc_msgSendSuper,
                _objc_registerClassPair,

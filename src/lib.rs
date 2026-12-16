@@ -1,4 +1,5 @@
 //! Blocking, read-only client for Anime-Sama's public French catalogue.
+pub mod history;
 mod playback;
 pub mod skip;
 pub mod updates;

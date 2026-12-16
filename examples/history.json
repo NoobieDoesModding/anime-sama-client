@@ -1,0 +1,19 @@
+{
+  "_app": "anime-sama",
+  "_type": "sauvegarde-bibliotheque",
+  "_version": 1,
+  "_exportedAt": "2025-01-01T03:00:00.000Z",
+  "_categories": [
+    "histo"
+  ],
+  "data": {
+    "histoNom": "[\"Série démo\",\"Série démo\",\"Série démo\"]",
+    "histoUrl": "[\"/catalogue/demo/saga2/vostfr/\",\"/catalogue/demo/scan/vf/\",\"/catalogue/demo/saga2/vf/\"]",
+    "histoImg": "[\"\",\"\",\"\"]",
+    "histoType": "[\"Saga 2\",\"Scans\",\"Saga 2\"]",
+    "histoLang": "[\"VOSTFR\",\"VF\",\"VF\"]",
+    "histoEp": "[\"Episode 101\",\"Chapitre 9\",\"Episode 102\"]",
+    "histoNum": "[0,8,1]",
+    "histoT": "[1735689600000,1735693200000,1735696800000]"
+  }
+}

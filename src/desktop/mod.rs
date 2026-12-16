@@ -1,5 +1,5 @@
 mod art;
-mod library;
+pub(crate) mod library;
 mod settings;
 use settings::{Interface, Settings, colors, prefs, tr};
 mod player;
@@ -13,7 +13,10 @@ use watchlist::Watchlist;
 use anime_sama::{Client, Details, Error, Home, Page, Title};
 use art::Artwork;
 use eframe::egui::*;
-use std::{sync::{Arc, mpsc}, thread};
+use std::{
+    sync::{Arc, mpsc},
+    thread,
+};
 
 const WHITE: Color32 = Color32::WHITE;
 
@@ -330,8 +333,18 @@ impl App {
                 .map_or(&[][..], |list| list.titles.as_slice());
             if let Some(t) = self.player.library.list(ui, &mut self.art, saved) {
                 let play = self.player.library.history_selected();
-                self.select(&ctx, t);
-                self.player.quick = play;
+                if play
+                    && t.release
+                        .as_deref()
+                        .is_some_and(|s| s.starts_with("Chapitre "))
+                    && let Some(url) = t.release_url.clone()
+                    && anime_sama::Season::from_catalogue_url(url.clone()).is_ok()
+                {
+                    self.error = webbrowser::open(url.as_str()).err().map(|e| e.to_string());
+                } else {
+                    self.select(&ctx, t);
+                    self.player.quick = play;
+                }
             }
         } else {
             if self.section == Section::Home

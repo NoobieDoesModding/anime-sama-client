@@ -1,109 +1,102 @@
-const themeButtons = document.querySelectorAll('#themes [data-theme]');
+const appearance = document.querySelector('#appearance');
+const themeButtons = [...appearance.querySelectorAll('[data-theme]')];
+
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   for (const button of themeButtons) {
-    button.setAttribute('aria-pressed', button.dataset.theme === theme);
+    button.setAttribute('aria-pressed', String(button.dataset.theme === theme));
   }
 }
 
-let initialTheme = 'indigo';
 try {
-  const saved = localStorage.getItem('anime-sama-theme');
-  if (Array.from(themeButtons).some(button => button.dataset.theme === saved)) initialTheme = saved;
-} catch { /* Le stockage peut être bloqué pour les fichiers locaux. */ }
-applyTheme(initialTheme);
+  const savedTheme = localStorage.getItem('anime-sama-theme');
+  if (themeButtons.some(button => button.dataset.theme === savedTheme)) applyTheme(savedTheme);
+} catch {
+  // Le site reste utilisable quand le stockage est bloqué.
+}
+
 for (const button of themeButtons) {
   button.addEventListener('click', () => {
     applyTheme(button.dataset.theme);
-    try { localStorage.setItem('anime-sama-theme', button.dataset.theme); } catch {}
-  });
-}
-
-for (const dialog of document.querySelectorAll('dialog')) {
-  const close = document.querySelector('#dismiss').content.firstElementChild.cloneNode(true);
-  dialog.prepend(close);
-  close.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => {
-    if (event.target !== dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-  });
-}
-
-for (const button of document.querySelectorAll('[data-dialog]')) {
-  button.setAttribute('aria-haspopup', 'dialog');
-  button.addEventListener('click', () => {
-    document.getElementById(button.dataset.dialog).showModal();
-  });
-}
-
-const gallery = document.querySelector('.gallery');
-const slides = Array.from(gallery.children);
-const viewer = document.querySelector('#lightbox');
-const expandedImage = viewer.querySelector('img');
-let current = 0;
-
-function showSlide(index) {
-  current = (index + slides.length) % slides.length;
-  const image = slides[current].querySelector('img');
-  expandedImage.src = image.src;
-  expandedImage.alt = image.alt;
-  document.querySelector('#caption').textContent = slides[current].textContent;
-}
-
-slides.forEach((slide, index) => {
-  slide.addEventListener('click', () => {
-    showSlide(index);
-    viewer.showModal();
-  });
-});
-
-function moveGallery(direction) {
-  const step = slides[1].offsetLeft - slides[0].offsetLeft;
-  const end = gallery.scrollWidth - gallery.clientWidth;
-  let left = (Math.round(gallery.scrollLeft / step) + direction) * step;
-  if (direction > 0 && gallery.scrollLeft >= end - 1) left = 0;
-  if (direction < 0 && gallery.scrollLeft <= 1) left = end;
-  gallery.scrollTo({
-    left,
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-  });
-}
-for (const control of document.querySelectorAll('[data-shift]')) {
-  control.addEventListener('click', () => {
-    const direction = Number(control.dataset.shift);
-    if (viewer.open) showSlide(current + direction);
-    else moveGallery(direction);
-  });
-}
-viewer.addEventListener('keydown', event => {
-  if (event.key === 'ArrowRight') showSlide(current + 1);
-  if (event.key === 'ArrowLeft') showSlide(current - 1);
-});
-
-const links = Array.from(document.querySelectorAll('nav a'));
-const sections = links.map(link => document.querySelector(link.hash));
-function markSection() {
-  const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-  const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-  const target = sections.findLastIndex(section => section.getBoundingClientRect().top <= padding + 20);
-  let index = Math.max(0, target);
-  // Plusieurs liens peuvent aboutir au même défilement en bas de page.
-  if (atEnd) {
-    const requested = links.findIndex(link => link.hash === location.hash);
-    if (requested >= 0 && sections[requested].getBoundingClientRect().top >= padding - 2) {
-      index = requested;
-    } else if (window.scrollY > 0) {
-      index = sections.length - 1;
+    try {
+      localStorage.setItem('anime-sama-theme', button.dataset.theme);
+    } catch {
+      // Le thème reste appliqué pour la page courante.
     }
-  }
-  for (const [i, link] of links.entries()) {
-    if (i === index) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  }
+  });
 }
-window.addEventListener('scroll', markSection, {passive: true});
-window.addEventListener('hashchange', markSection);
-window.addEventListener('resize', markSection);
-markSection();
+appearance.hidden = false;
+
+const illustrations = [
+  ['dandadan-19.jpg', 'Dan Da Dan'],
+  ['frieren-37.jpg', 'Frieren'],
+  ['jujutsu-kaisen-56.jpg', 'Jujutsu Kaisen'],
+  ['spy-family-46.jpg', 'Spy × Family'],
+  ['howl005.jpg', 'Le Château ambulant'],
+  ['chihiro045.jpg', 'Le Voyage de Chihiro'],
+  ['mononoke049.jpg', 'Princesse Mononoké'],
+  ['majo044.jpg', 'Kiki la petite sorcière']
+];
+const heroImage = document.querySelector('#hero-image');
+const heroCaption = document.querySelector('#hero-caption');
+const heroControls = document.querySelector('#hero-controls');
+let illustrationIndex = 0;
+
+for (const button of heroControls.querySelectorAll('[data-hero-step]')) {
+  button.addEventListener('click', () => {
+    illustrationIndex = (illustrationIndex + Number(button.dataset.heroStep) + illustrations.length) % illustrations.length;
+    const [file, title] = illustrations[illustrationIndex];
+    heroImage.src = 'assets/' + file;
+    heroCaption.textContent = title;
+  });
+}
+heroControls.hidden = false;
+
+const lightbox = document.querySelector('#lightbox');
+const shots = [...document.querySelectorAll('[data-shot]')];
+const enlargedShot = lightbox.querySelector('img');
+const shotCaption = document.querySelector('#shot-caption');
+let shotIndex = 0;
+let openedFrom;
+
+function showShot(index) {
+  shotIndex = (index + shots.length) % shots.length;
+  const shot = shots[shotIndex];
+  enlargedShot.src = shot.href;
+  enlargedShot.alt = shot.querySelector('img')?.alt ?? shot.dataset.shot;
+  shotCaption.textContent = shot.dataset.shot;
+}
+
+if (typeof lightbox.showModal === 'function') {
+  shots.forEach((shot, index) => {
+    shot.setAttribute('aria-haspopup', 'dialog');
+    shot.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openedFrom = shot;
+      showShot(index);
+      lightbox.showModal();
+    });
+  });
+}
+
+for (const button of lightbox.querySelectorAll('[data-shot-step]')) {
+  button.addEventListener('click', () => showShot(shotIndex + Number(button.dataset.shotStep)));
+}
+
+lightbox.addEventListener('keydown', event => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    showShot(shotIndex + (event.key === 'ArrowLeft' ? -1 : 1));
+  }
+});
+
+lightbox.addEventListener('click', event => {
+  if (event.target !== lightbox) return;
+  const { left, right, top, bottom } = lightbox.getBoundingClientRect();
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+    lightbox.close();
+  }
+});
+
+lightbox.addEventListener('close', () => openedFrom?.focus());

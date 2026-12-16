@@ -1,5 +1,6 @@
 package fr.animesama.mobile;
 
+import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
@@ -28,13 +29,15 @@ public final class MainActivity extends Screen {
     private int tab, page = 1, feature;
     private String query = "";
     private JSONObject home;
-    private boolean started;
+    private boolean started, history;
+    private static final int IMPORT = 61, EXPORT = 62;
     private android.window.OnBackInvokedCallback homeCallback;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) {
             tab = state.getInt("tab");
+            history = state.getBoolean("history");
             query = state.getString("query", "");
             page = state.getInt("page", 1);
             feature = state.getInt("feature");
@@ -46,21 +49,26 @@ public final class MainActivity extends Screen {
         body.setGravity(Gravity.CENTER);
         root.addView(body, new LinearLayout.LayoutParams(MATCH, 0, 1));
         LinearLayout bar = box(true);
-        bar.setBackgroundColor(SURFACE);
-        pad(bar, 5, 6);
+        bar.setBackground(rounded(SURFACE, 34));
+        bar.setElevation(dp(6));
+        pad(bar, 5, 5);
         for (int i = 0; i < tabs.length; i++) {
             final int index = i;
             TextView item = button(TABS[i], SURFACE, MUTED, v -> {
                 if (index == CATALOGUE && tab == CATALOGUE) focusSearch();
                 else navigate(index);
             });
-            item.setTextSize(12);
-            pad(item, 1, 7);
+            item.setTextSize(width() < 350 ? 11 : 12);
+            item.setMinHeight(dp(56));
+            pad(item, 1, 5);
             item.setCompoundDrawablePadding(dp(4));
             bar.addView(item, share(WRAP));
             tabs[i] = item;
         }
-        root.addView(bar, size(MATCH, WRAP));
+        LinearLayout.LayoutParams dock = size(Math.min(420, width() - 24), WRAP);
+        dock.gravity = Gravity.CENTER_HORIZONTAL;
+        dock.setMargins(0, dp(4), 0, dp(10));
+        root.addView(bar, dock);
         content(root);
         navigate(tab);
         checkForUpdatesIfDue();
@@ -69,6 +77,7 @@ public final class MainActivity extends Screen {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("tab", tab);
+        state.putBoolean("history", history);
         state.putInt("page", page);
         state.putString("query", query);
         state.putInt("feature", feature);
@@ -121,7 +130,7 @@ public final class MainActivity extends Screen {
         }
         for (int i = 0; i < tabs.length; i++) {
             int color = i == tab ? ON_ACCENT : MUTED;
-            touch(tabs[i], i == tab ? ACCENT : SURFACE, 16);
+            touch(tabs[i], i == tab ? ACCENT : SURFACE, 26);
             tabs[i].setTextColor(color);
             tabs[i].setSelected(i == tab);
             tabs[i].setCompoundDrawables(null, icon(ICONS[i], color, 22), null, null);
@@ -134,10 +143,10 @@ public final class MainActivity extends Screen {
         logo.setColorFilter(ACCENT);
         head.addView(logo, size(35, 35));
         space(head, 9);
-        TextView heading = text(tab == HOME ? "AnimeSama" : TABS[tab], width() < 350 ? 20 : 23, INK, true);
+        TextView heading = text(tab == HOME ? "Anime-Sama" : TABS[tab], width() < 350 ? 20 : 23, INK, true);
         lines(heading, 1);
         head.addView(heading, share(48));
-        head.addView(iconButton(R.drawable.settings, "Paramètres",
+        head.addView(iconButton(R.drawable.settings, "Réglages",
                 v -> startActivity(new android.content.Intent(this, SettingsActivity.class))), size(48, 48));
         if (tab != CATALOGUE) {
             space(head, 6);
@@ -147,7 +156,24 @@ public final class MainActivity extends Screen {
             }), size(48, 48));
         }
         top.addView(head, size(MATCH, WRAP));
-        if (tab == SAVED) saved();
+        if (tab == SAVED) {
+            LinearLayout choices = box(true);
+            pad(choices, 16, 4);
+            choices.addView(button("Sélection", history ? PANEL : ACCENT, history ? ACCENT : ON_ACCENT,
+                    v -> { history = false; navigate(SAVED); }), share(WRAP));
+            space(choices, 8);
+            choices.addView(button("Historique", history ? ACCENT : PANEL, history ? ON_ACCENT : ACCENT,
+                    v -> { history = true; navigate(SAVED); }), share(WRAP));
+            top.addView(choices);
+            if (history) {
+                LinearLayout transfer = box(true);
+                pad(transfer, 16, 2);
+                transfer.addView(button("Importer JSON", BG, ACCENT, v -> document(IMPORT)), share(WRAP));
+                transfer.addView(button("Exporter JSON", BG, ACCENT, v -> document(EXPORT)), share(WRAP));
+                top.addView(transfer);
+            }
+            saved();
+        }
         else if (tab == CATALOGUE) {
             searchBox();
             catalogue(page);
@@ -163,10 +189,36 @@ public final class MainActivity extends Screen {
         } else showHome();
     }
 
+    private void document(int action) {
+        Intent intent = new Intent(action == IMPORT ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(action == IMPORT ? "*/*" : "application/json");
+        if (action == EXPORT) intent.putExtra(Intent.EXTRA_TITLE, "anime-sama-historique.json");
+        try { startActivityForResult(intent, action); }
+        catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, "Aucun gestionnaire de fichiers installé.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int code, Intent data) {
+        super.onActivityResult(request, code, data);
+        if ((request == IMPORT || request == EXPORT) && code == RESULT_OK && data != null && data.getData() != null)
+            History.update(this, null, request == IMPORT ? data.getData() : null,
+                    request == EXPORT ? data.getData() : null, null);
+    }
+
     private void saved() {
         busy(body);
+        if (history) {
+            History.update(this, null, null, null, (titles, error) -> {
+                if (gone() || tab != SAVED || !history) return;
+                if (error != null) message(body, error, this::saved);
+                else if (titles.length() == 0) message(body, "Aucun épisode visionné.", null);
+                else grid(titles);
+            });
+            return;
+        }
         Library.read(this, null, false, (titles, error) -> {
-            if (gone() || tab != SAVED) return;
+            if (gone() || tab != SAVED || history) return;
             if (error != null) message(body, error, this::saved);
             else if (titles.length() == 0) message(body, "Ta liste est vide.\nAjoute un titre depuis sa fiche.", null);
             else grid(titles);
@@ -284,6 +336,7 @@ public final class MainActivity extends Screen {
     }
 
     private void feature(FrameLayout hero, JSONArray items) {
+        if (hero.getChildAt(0) instanceof ImageView) Api.cancelImage((ImageView) hero.getChildAt(0));
         hero.removeAllViews();
         feature = feature % items.length();
         JSONObject item = items.optJSONObject(feature);
@@ -297,7 +350,8 @@ public final class MainActivity extends Screen {
         LinearLayout caption = box(false);
         caption.setGravity(Gravity.CENTER_VERTICAL);
         pad(caption, 18, 12);
-        TextView featured = text("À L’AFFICHE", 12, GLOW, true);
+        String counter = items.length() > 1 ? "   " + (feature + 1) + " / " + items.length() : "";
+        TextView featured = text("À L’AFFICHE" + counter, 12, GLOW, true);
         featured.setLetterSpacing(0.12f);
         caption.addView(featured);
         space(caption, 8);
@@ -322,6 +376,8 @@ public final class MainActivity extends Screen {
             });
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM | Gravity.END);
             lp.setMargins(0, 0, dp(12), dp(14));
+            next.setImageDrawable(icon(R.drawable.next, HERO, 24));
+            touch(next, GLOW, 24);
             hero.addView(next, lp);
         }
     }
@@ -385,7 +441,7 @@ public final class MainActivity extends Screen {
             card.small.setText(subtitle);
             Api.image(card.art, t, 480);
             card.itemView.setOnClickListener(v -> {
-                if (scans && !t.isNull("release_url")) openSite(t.optString("release_url"));
+                if ((scans || t.optBoolean("chapter")) && !t.isNull("release_url")) openSite(t.optString("release_url"));
                 else detail(t);
             });
         }

@@ -20,6 +20,11 @@ static CLIENT: LazyLock<Client> = LazyLock::new(Client::default);
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Request {
+    History {
+        current: String,
+        import: Option<String>,
+        play: Option<Played>,
+    },
     Updates,
     Home,
     Search {
@@ -44,6 +49,58 @@ enum Request {
     },
 }
 
+#[derive(Deserialize)]
+struct Played {
+    name: String,
+    image: Option<Url>,
+    url: Url,
+    kind: String,
+    episode: String,
+    index: usize,
+}
+
+fn history(current: String, import: Option<String>, play: Option<Played>) -> Result<Value, Error> {
+    use anime_sama::history::{self, Visit};
+    let read = |s: &str| history::parse(s.as_bytes()).map_err(|_| Error::Markup("history"));
+    let mut items = if current.is_empty() {
+        vec![]
+    } else {
+        read(&current)?
+    };
+    let mut added = 0;
+    if let Some(data) = import {
+        added = history::merge(&mut items, read(&data)?);
+    }
+    if let Some(p) = play {
+        Season::from_catalogue_url(p.url.clone())?;
+        history::record(
+            &mut items,
+            Visit {
+                name: p.name,
+                image: p.image,
+                season: p.url,
+                kind: p.kind,
+                episode: p.episode,
+                index: p.index,
+                time: history::now(),
+            },
+        );
+    }
+    let backup = history::backup(&items).to_string();
+    let titles = read(&backup)?
+        .into_iter()
+        .map(|v| {
+            let mut title = json!(v.title());
+            title["release"] = json!(v.subtitle());
+            title["history_index"] = json!(v.index);
+            title["history_label"] = json!(v.episode);
+            title["chapter"] = json!(v.chapter());
+            title
+        })
+        .collect::<Vec<_>>();
+    Ok(json!({"backup":backup,"titles":titles,"added":added}))
+}
+
 fn options(items: &[Season]) -> Vec<Value> {
     items
         .iter()
@@ -53,6 +110,11 @@ fn options(items: &[Season]) -> Vec<Value> {
 
 fn run(req: Request) -> Result<Vec<u8>, Error> {
     let result = match req {
+        Request::History {
+            current,
+            import,
+            play,
+        } => history(current, import, play)?,
         Request::Updates => {
             use anime_sama::updates::{Edition, check};
             match check(Edition::Android) {
@@ -268,6 +330,23 @@ mod tests {
         ] {
             assert!(request(input).is_err());
         }
+    }
+
+    #[test]
+    fn history_import_and_replay_keep_the_same_episode() {
+        let play = json!({"name":"Démo","kind":"Saga 4","episode":"207","index":0,
+            "url":"https://anime-sama.tv/catalogue/demo/s4/vf/"});
+        let run = |current: &str, import: Value, play: Value| -> Value {
+            let input = json!({"op":"history","current":current,"import":import,"play":play});
+            serde_json::from_slice(&request(&input.to_string()).unwrap()).unwrap()
+        };
+        let first = run("", Value::Null, play.clone());
+        let copy = run("", first["backup"].clone(), Value::Null);
+        assert_eq!(copy["added"], 1);
+        let replay = run(copy["backup"].as_str().unwrap(), Value::Null, play);
+        assert_eq!(replay["titles"].as_array().unwrap().len(), 1);
+        assert_eq!(replay["titles"][0]["history_label"], "207");
+        assert_eq!(replay["titles"][0]["history_index"], 0);
     }
 
     #[test]

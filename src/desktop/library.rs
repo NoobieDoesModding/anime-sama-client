@@ -1,6 +1,9 @@
 use super::*;
+use anime_sama::history::{self, Visit};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
+use std::io::{Read, Write};
+use std::path::Path;
 use std::time::Duration;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -11,9 +14,38 @@ pub struct Entry {
     pub seconds: f64,
     pub duration: f64,
     pub finished: bool,
+    #[serde(default)]
+    pub index: Option<usize>,
+    #[serde(default)]
+    pub time: u64,
+    #[serde(default)]
+    pub kind: String,
 }
 
 impl Entry {
+    pub fn visit(&self) -> Visit {
+        Visit {
+            name: self.title.name.clone(),
+            image: self.title.image.clone(),
+            season: self.season.clone(),
+            kind: if self.kind.is_empty() {
+                self.season
+                    .path()
+                    .split('/')
+                    .nth(3)
+                    .unwrap_or_default()
+                    .into()
+            } else {
+                self.kind.clone()
+            },
+            episode: self.episode.clone(),
+            index: self
+                .index
+                .unwrap_or_else(|| self.episode.parse::<usize>().unwrap_or(1).saturating_sub(1)),
+            time: self.time,
+        }
+    }
+
     pub fn resume(&self) -> f64 {
         if self.finished { 0. } else { self.seconds }
     }
@@ -28,6 +60,8 @@ pub struct Library {
     statuses: Vec<(Title, usize)>,
     pub error: Option<String>,
     tab: usize,
+    file: String,
+    notice: String,
 }
 
 fn labels(ui: &Ui) -> [&'static str; 6] {
@@ -145,6 +179,117 @@ impl Library {
         }
     }
 
+    pub fn import(&mut self, path: &Path) -> Result<usize> {
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)?
+            .take(history::MAX_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)?;
+        let visits = history::parse(&bytes)?;
+        let tx = self.db.as_mut().ok_or("SQLite")?.transaction()?;
+        // Reserve older row IDs so imports never displace local playback.
+        let mut id: i64 =
+            tx.query_row("SELECT COALESCE(MIN(rowid), 1) FROM progress", [], |row| {
+                row.get(0)
+            })?;
+        let mut added = vec![];
+        for v in visits {
+            let item = Entry {
+                title: v.title(),
+                season: v.season,
+                episode: v.episode,
+                index: Some(v.index),
+                time: v.time,
+                kind: v.kind,
+                seconds: 0.,
+                duration: 0.,
+                finished: false,
+            };
+            id = id.checked_sub(1).ok_or("SQLite")?;
+            let inserted = tx.execute(
+                "INSERT INTO progress(rowid,season,episode,data) VALUES(?,?,?,?)
+                 ON CONFLICT(season,episode) DO NOTHING",
+                params![
+                    id,
+                    item.season.as_str(),
+                    item.episode,
+                    serde_json::to_string(&item)?
+                ],
+            )?;
+            if inserted == 1 {
+                added.push(item);
+            }
+        }
+        tx.commit()?;
+        let count = added.len();
+        self.history.extend(added);
+        Ok(count)
+    }
+
+    pub fn export(&self, path: &Path) -> Result<usize> {
+        let db = self.db.as_ref().ok_or("SQLite")?;
+        let visits: Vec<_> = self.history.iter().map(Entry::visit).collect();
+        let mut backup = history::backup(&visits);
+        backup["_exportedAt"] = db
+            .query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')", [], |r| {
+                r.get::<_, String>(0)
+            })?
+            .into();
+        let bytes = serde_json::to_vec_pretty(&backup)?;
+        history::parse(&bytes)?;
+        let mut temp = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
+        temp.write_all(&bytes)?;
+        temp.as_file().sync_all()?;
+        temp.persist_noclobber(path).map_err(|e| e.error)?;
+        Ok(visits.len())
+    }
+
+    fn transfer(&mut self, ui: &mut Ui) {
+        if let Some(path) = ui.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
+            self.file = path.to_string_lossy().into_owned();
+            self.notice.clear();
+        }
+        ui.label(tr(ui,"Dépose une sauvegarde Anime-Sama ou saisis le chemin du fichier JSON. Seul l’historique est importé.","Drop an Anime-Sama backup or enter the JSON file path. Only history is imported."));
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add(
+                    TextEdit::singleline(&mut self.file)
+                        .hint_text("historique.json")
+                        .desired_width(300.),
+                )
+                .changed()
+            {
+                self.notice.clear();
+            }
+            let path = Path::new(self.file.trim().trim_matches('"'));
+            let enabled = !path.as_os_str().is_empty();
+            let import = ui
+                .add_enabled(enabled, Button::new(tr(ui, "Importer", "Import")))
+                .clicked();
+            let export = ui
+                .add_enabled(enabled, Button::new(tr(ui, "Exporter", "Export")))
+                .clicked();
+            if import {
+                let path = path.to_owned();
+                self.notice = match self.import(&path) {
+                    Ok(n) => format!("{} {n}", tr(ui, "Entrées ajoutées ·", "Entries added ·")),
+                    Err(err) => format!("{} · {err}", tr(ui, "Import impossible", "Import failed")),
+                };
+            } else if export {
+                self.notice = match self.export(path) {
+                    Ok(n) => format!(
+                        "{} {n}",
+                        tr(ui, "Entrées exportées ·", "Entries exported ·")
+                    ),
+                    Err(err) => format!("{} · {err}", tr(ui, "Export impossible", "Export failed")),
+                };
+            }
+        });
+        if !self.notice.is_empty() {
+            ui.label(&self.notice);
+        }
+        ui.add_space(10.);
+    }
+
     pub fn history_selected(&self) -> bool {
         self.tab == 1
     }
@@ -158,6 +303,7 @@ impl Library {
         });
         ui.add_space(12.);
         if self.tab == 1 {
+            self.transfer(ui);
             return self.recent(ui, art, false);
         }
         let filtered;
@@ -188,7 +334,8 @@ impl Library {
         let mut shown = 0;
         for (i, e) in self.history.iter().enumerate() {
             if home
-                && (!seen.insert(&e.title.slug)
+                && (e.episode.starts_with("Chapitre ")
+                    || !seen.insert(&e.title.slug)
                     || e.finished
                     || matches!(self.status(&e.title.slug), Some(2..=4)))
             {
@@ -233,13 +380,20 @@ impl Library {
                     .join(" · ");
                 let mark = if e.finished {
                     tr(ui, "Vu", "Watched").into()
+                } else if e.seconds == 0. {
+                    tr(ui, "Importé", "Imported").into()
                 } else {
                     player::timestamp(e.seconds)
+                };
+                let episode = if e.episode.starts_with("Chapitre ") {
+                    e.episode.clone()
+                } else {
+                    format!("Ep. {}", e.episode)
                 };
                 view::caption(
                     ui,
                     line.translate(vec2(0., 26.)),
-                    &format!("{path}   ·   Ep. {}   ·   {mark}", e.episode),
+                    &format!("{path}   ·   {episode}   ·   {mark}"),
                     FontId::proportional(14.),
                     c.muted,
                     1,
@@ -263,7 +417,7 @@ impl Library {
                 if resp.clicked() {
                     let mut t = e.title.clone();
                     t.release_url = Some(e.season.clone());
-                    t.release = Some(format!("Épisode {}", e.episode));
+                    t.release = Some(e.visit().label());
                     return Some(t);
                 }
             }
@@ -311,6 +465,9 @@ mod tests {
             seconds: 11.,
             duration: 60.,
             finished: false,
+            index: Some(0),
+            time: 1,
+            kind: "Saison 1".into(),
         };
         l.save(e.clone()).unwrap();
         assert_eq!(l.status("demo"), Some(1));
@@ -318,6 +475,8 @@ mod tests {
         e.seconds = 28.;
         l.save(e.clone()).unwrap();
         e.episode = "2".into();
+        e.index = Some(1);
+        e.time = 2;
         e.finished = true;
         l.save(e).unwrap();
         drop(l);
@@ -326,5 +485,17 @@ mod tests {
         assert_eq!(l.history.len(), 2);
         assert_eq!(l.history[0].resume(), 0.);
         assert_eq!(l.history[1].resume(), 28.);
+        let backup = dir.path().join("history.json");
+        assert_eq!(l.export(&backup).unwrap(), 2);
+        assert!(l.export(&backup).is_err());
+        let mut imported = Library::default();
+        imported
+            .connect(Connection::open_in_memory().unwrap())
+            .unwrap();
+        imported.save(l.history[1].clone()).unwrap();
+        assert_eq!(imported.import(&backup).unwrap(), 1);
+        assert_eq!(imported.import(&backup).unwrap(), 0);
+        assert_eq!(imported.history[0].resume(), 28.);
+        assert_eq!(imported.history[1].episode, "2");
     }
 }

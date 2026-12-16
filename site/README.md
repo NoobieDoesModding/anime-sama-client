@@ -1,16 +1,22 @@
 # Site de présentation du client Anime-Sama
 
-Ouvrir [dist/index.html](dist/index.html) dans un navigateur. Les ressources sont locales et la page fonctionne sans compilation. Pour l’héberger, servir le contenu de `site/dist/` en conservant son arborescence. Le dossier `dist/` à la racine du dépôt contient les exécutables de l’application.
+Le site est servi par GitHub Pages à partir de `site/dist/`. Pour le prévisualiser, ouvrez [dist/index.html](dist/index.html) ou lancez ce serveur depuis la racine du dépôt.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory site/dist
+```
+
+Ouvrez ensuite [l’aperçu local](http://127.0.0.1:8765/). Le site fonctionne avec des ressources locales et sans compilation. Le dossier `dist/` à la racine du dépôt contient les exécutables de l’application.
 
 ## Mettre à jour la page
 
-- À la publication de la [Release officielle 1 sur GitHub](https://github.com/NoobieDoesModding/anime-sama-client/releases), vérifier les fichiers disponibles, retirer « À venir » de la bannière et actualiser les libellés, les liens de téléchargement et la fiche iOS dans `dist/index.html`.
-- Les captures d’écran, le logo et les polices proviennent de `assets/` à la racine du dépôt. Les licences de Lato et Bebas Neue sont incluses dans `dist/assets/fonts/`. L’icône Linux vient de [Devicon](https://github.com/devicons/devicon/blob/master/icons/linux/linux-original.svg), sous [licence MIT](dist/assets/devicon-LICENSE.txt).
+- Lors d’une publication, vérifiez les fichiers sur [GitHub Releases](https://github.com/NoobieDoesModding/anime-sama-client/releases), puis actualisez le lien de la bannière, les liens de téléchargement et les prérequis dans [dist/index.html](dist/index.html).
+- Les captures d’écran, le logo et les polices proviennent de `assets/` à la racine du dépôt. Les licences de Lato et Bebas Neue sont incluses dans [dist/assets/fonts/](dist/assets/fonts/). L’icône Linux vient de [Devicon](https://github.com/devicons/devicon/blob/master/icons/linux/linux-original.svg), sous [licence MIT](dist/assets/devicon-LICENSE.txt).
 - Le thème choisi est enregistré dans le navigateur sous la clé `anime-sama-theme`.
 
-## Images de la bannière
+## Crédits des illustrations
 
-Les huit images proviennent des sites officiels des séries et du Studio Ghibli. Les fichiers JPEG sont conservés tels quels dans `dist/assets/`. Le cadrage s’adapte à la largeur de l’écran en CSS. Les boutons permettent de changer d’image au clic ou au clavier.
+Les huit illustrations de la bannière proviennent des sites officiels des séries et du Studio Ghibli. Les fichiers JPEG sont conservés dans `dist/assets/`. Le cadrage s’adapte à la largeur de l’écran. Les flèches permettent de changer d’illustration.
 
 | Série ou film | Image originale | Crédits |
 | --- | --- | --- |

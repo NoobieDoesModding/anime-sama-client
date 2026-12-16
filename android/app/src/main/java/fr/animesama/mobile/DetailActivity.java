@@ -41,6 +41,7 @@ public final class DetailActivity extends Screen {
         } else {
             Matcher m = Pattern.compile("(?i)[eé]pisodes?\\s+([^\\s]+)").matcher(title.optString("release"));
             if (m.find()) preferred = m.group(1);
+            if (title.has("history_label")) preferred = title.optString("history_label");
         }
 
         LinearLayout root = box(false);
@@ -64,7 +65,11 @@ public final class DetailActivity extends Screen {
         FrameLayout.LayoutParams back = new FrameLayout.LayoutParams(dp(48), dp(48));
         back.setMargins(dp(14), dp(12), 0, 0);
         hero.addView(iconButton(R.drawable.back, "Retour", v -> finish()), back);
-        article.addView(hero, size(MATCH, Math.max(194, Math.min(290, width() / 2))));
+        hero.setBackground(rounded(HERO, 22));
+        hero.setClipToOutline(true);
+        LinearLayout.LayoutParams banner = size(MATCH, Math.max(194, Math.min(290, width() / 2)));
+        banner.setMargins(dp(16), dp(12), dp(16), 0);
+        article.addView(hero, banner);
         LinearLayout actions = box(true);
         pad(actions, 16, 12);
         save = button("Ma liste", PANEL, ACCENT, v -> watch(true));
@@ -154,7 +159,8 @@ public final class DetailActivity extends Screen {
             if (error != null) { message(wait, error, this::loadEpisodes); return; }
             episodes = data;
             JSONArray labels = data.optJSONArray("labels");
-            episode = 0;
+            int index = title.optInt("history_index", -1);
+            episode = url.equals(title.optString("release_url")) && index >= 0 && index < labels.length() ? index : 0;
             for (int i = 0; i < labels.length(); i++)
                 if (labels.optString(i).equals(preferred)) { episode = i; break; }
             drawControls();
@@ -273,6 +279,9 @@ public final class DetailActivity extends Screen {
             Intent intent = new Intent(this, PlayerActivity.class)
                     .putStringArrayListExtra("attempts", attempts)
                     .putExtra("label", title.optString("name") + "  ·  " + titles[episode])
+                    .putExtra("history", Api.json("played", "name", title.optString("name"),
+                            "image", title.opt("image"), "url", url, "index", episode,
+                            "episode", labels.optString(episode), "kind", seasons.optJSONObject(season).optString("label")))
                     .putExtra("site", url);
             startActivity(intent);
         });

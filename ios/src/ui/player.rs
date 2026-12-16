@@ -1,4 +1,4 @@
-//! Shared full-screen playback for both editions, on the UIKit main thread.
+//! Full-screen playback on the UIKit main thread.
 use super::*;
 use std::cell::Cell;
 
@@ -9,6 +9,7 @@ unsafe extern "C" {
 
 // Keep one owning reference until the catalogue reappears or its scene closes.
 thread_local! {
+    static PENDING: RefCell<Option<Box<Visit>>> = const { RefCell::new(None) };
     static PLAYER: Cell<Id> = const { Cell::new(null_mut()) };
 }
 
@@ -29,7 +30,25 @@ fn activate_audio() -> bool {
     }
 }
 
-pub(super) fn present(url: &Url) -> Result<(), &'static str> {
+// A resolved stream can still fail before AVPlayer starts playback.
+pub(super) extern "C-unwind" fn check(vc: Id, _: Sel, player: Id) {
+    if PLAYER.get() != player || PENDING.with_borrow(Option::is_none) {
+        return;
+    }
+    unsafe {
+        let state: isize = msg_send![player, timeControlStatus];
+        if state == 2 {
+            if let Some(visit) = PENDING.take() {
+                recent::record(*visit);
+                render();
+            }
+        } else if state == 1 {
+            let _: () = msg_send![vc,performSelector:sel!(checkPlayback:),withObject:player,afterDelay:0.5f64];
+        }
+    }
+}
+
+pub(super) fn present(url: &Url, visit: Box<Visit>) -> Result<(), &'static str> {
     const UNAVAILABLE: &str = "Impossible d’ouvrir le lecteur. Réessaie dans un instant.";
     let vc = APP.with_borrow(|a| a.controller);
     unsafe {
@@ -62,7 +81,10 @@ pub(super) fn present(url: &Url) -> Result<(), &'static str> {
             stop();
             return Err(UNAVAILABLE);
         }
+        PENDING.set(Some(visit));
         let _: () = msg_send![player, play];
+        let _: () =
+            msg_send![vc,performSelector:sel!(checkPlayback:),withObject:player,afterDelay:0.5f64];
     }
     Ok(())
 }
@@ -75,6 +97,7 @@ pub(super) extern "C-unwind" fn returned(vc: Id, _: Sel, animated: Bool) {
 }
 
 pub(super) fn stop() {
+    PENDING.take();
     let player = PLAYER.take();
     if player.is_null() {
         return;

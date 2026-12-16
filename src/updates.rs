@@ -17,9 +17,7 @@ const API: &str =
 pub enum Edition {
     Linux,
     Windows,
-    Windows7,
     Android,
-    Ios10,
     Ios16,
 }
 impl Edition {
@@ -27,9 +25,7 @@ impl Edition {
         match self {
             Self::Linux => "anime-sama",
             Self::Windows => "Anime-Sama-Windows-x64.zip",
-            Self::Windows7 => "Anime-Sama-Windows-7-x64-update.zip",
             Self::Android => "Anime-Sama-Android.apk",
-            Self::Ios10 => "Anime-Sama-iOS10-arm64-unsigned.ipa",
             Self::Ios16 => "Anime-Sama-iOS16-arm64-unsigned.ipa",
         }
     }
@@ -73,22 +69,14 @@ fn select(data: &Value, edition: Edition, local: &Version) -> io::Result<Option<
         let Some(assets) = r["assets"].as_array() else {
             continue;
         };
-        let find = |name| {
-            assets
-                .iter()
-                .find(|a| a["name"] == name && a["state"] == "uploaded")
+        let name = edition.file();
+        let Some(asset) = assets
+            .iter()
+            .find(|a| a["name"] == name && a["state"] == "uploaded")
+        else {
+            continue;
         };
-        // Older releases bundle libmpv. Only the executable is needed on Windows 7.
-        let asset = find(edition.file()).or_else(|| {
-            if edition == Edition::Windows7 {
-                find("Anime-Sama-Windows-7-x64-experimental.zip")
-            } else {
-                None
-            }
-        });
-        let Some(asset) = asset else { continue };
         highest = v;
-        let name = asset["name"].as_str().unwrap();
         let url = format!("{RELEASES}/download/{tag}/{name}");
         let hash = asset["digest"]
             .as_str()
@@ -228,33 +216,33 @@ mod tests {
     #[test]
     fn channels_and_platforms() {
         use Edition::*;
-        let mut draft = release("v5.0.0", Windows7);
+        let mut draft = release("v5.0.0", Windows);
         draft["draft"] = json!(true);
         let all = json!([
-            release("Beta-10", Windows7),
-            release("Beta-2", Windows7),
-            release("v3.0.0", Windows),
+            release("Beta-10", Windows),
+            release("Beta-2", Windows),
+            release("v3.0.0", Linux),
             draft
         ]);
         assert_eq!(
-            select(&all, Windows7, &version("Beta-2").unwrap())
+            select(&all, Windows, &version("Beta-2").unwrap())
                 .unwrap()
                 .unwrap()
                 .tag,
             "Beta-10"
         );
         assert!(
-            select(&all, Windows7, &version("0.1.0").unwrap())
+            select(&all, Windows, &version("0.1.0").unwrap())
                 .unwrap()
                 .is_none()
         );
         assert!(
-            select(&all, Ios10, &version("Beta-1").unwrap())
+            select(&all, Ios16, &version("Beta-1").unwrap())
                 .unwrap()
                 .is_none()
         );
         assert!(
-            select(&all, Windows, &version("3.0.0").unwrap())
+            select(&all, Linux, &version("3.0.0").unwrap())
                 .unwrap()
                 .is_none()
         );

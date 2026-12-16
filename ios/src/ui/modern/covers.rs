@@ -1,61 +1,72 @@
-//! Download and downsample at most two images concurrently. Only the small
-//! thumbnails reach the main queue. The cache may evict them under pressure.
+//! Two concurrent decodes, bounded queue and a cost-limited thumbnail cache.
+//! A weak map binds visible UIImageViews to their current URL and resolution.
+//! A late response can never set artwork on a recycled card for another show.
 use super::*;
 use std::collections::{HashSet, VecDeque};
 
-#[repr(C)]
-struct Size(f64, f64);
-// SAFETY: CGSize is a pair of CGFloat on arm64.
-unsafe impl Encode for Size {
-    const ENCODING: Encoding = Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+#[derive(Clone, Hash, PartialEq, Eq)]
+struct Request {
+    url: Url,
+    large: bool,
+}
+impl Request {
+    fn key(&self) -> Id {
+        ns(&format!("{}:{}", self.large, self.url))
+    }
+    fn width(&self) -> f64 {
+        if self.large { 1024. } else { 480. }
+    }
 }
 
 struct Queue {
     cache: Id,
-    running: HashSet<Url>,
-    waiting: VecDeque<Url>,
+    views: Id,
+    running: HashSet<Request>,
+    waiting: VecDeque<Request>,
 }
 
 thread_local! {
     static IMAGES: RefCell<Queue> = RefCell::new(unsafe{
         let cache:Id=msg_send![class!(NSCache),new];
         let _:()=msg_send![cache,setCountLimit:48usize];
-        Queue{cache,running:HashSet::new(),waiting:VecDeque::new()}
+        let _:()=msg_send![cache,setTotalCostLimit:20usize * 1024 * 1024];
+        let bindings:Id=msg_send![class!(NSMapTable),weakToStrongObjectsMapTable];
+        let views:Id=msg_send![bindings, retain];
+        Queue{cache,views,running:HashSet::new(),waiting:VecDeque::new()}
     });
 }
 
-fn cover(row: &Row) -> Option<&Url> {
-    if let Action::Details(_, url) = &row.2 {
-        url.as_ref()
-    } else {
-        None
-    }
-}
-
-pub(super) fn configure(config: Id, i: usize) {
-    let Some(url) = APP.with_borrow(|a| cover(a.pages.last()?.1.get(i)?).cloned()) else {
-        return;
-    };
-    let cache = IMAGES.with_borrow(|q| q.cache);
+pub(super) fn bind(view: Id, url: Option<&Url>, large: bool) {
+    let (cache, views) = IMAGES.with_borrow(|q| (q.cache, q.views));
     unsafe {
-        let image: Id = msg_send![cache,objectForKey:ns(url.as_str())];
-        let props: Id = msg_send![config, imageProperties];
-        let _: () = msg_send![props,setMaximumSize:Size(84.,56.)];
-        let _: () = msg_send![props,setReservedLayoutSize:Size(84.,56.)];
-        let _: () = msg_send![props,setCornerRadius:8f64];
+        let _: () = msg_send![views,removeObjectForKey:view];
+        let _: () = msg_send![view,setImage:null_mut::<AnyObject>()];
+    }
+    let Some(url) = url else { return };
+    let request = Request {
+        url: url.clone(),
+        large,
+    };
+    let key = request.key();
+    unsafe {
+        let image: Id = msg_send![cache,objectForKey:key];
         if !image.is_null() {
-            let _: () = msg_send![config,setImage:image];
+            let _: () = msg_send![view,setImage:image];
             return;
         }
-        let placeholder: Id = msg_send![class!(UIImage),systemImageNamed:ns("film")];
-        let _: () = msg_send![config,setImage:placeholder];
+        let _: () = msg_send![views,setObject:key,forKey:view];
     }
     IMAGES.with_borrow_mut(|q| {
-        if !q.running.contains(&url) && !q.waiting.contains(&url) {
-            if q.waiting.len() >= 24 {
-                q.waiting.pop_front();
-            }
-            q.waiting.push_back(url);
+        if q.running.contains(&request) || q.waiting.contains(&request) {
+            return;
+        }
+        if q.waiting.len() >= 48 {
+            q.waiting.pop_front();
+        }
+        if large {
+            q.waiting.push_front(request)
+        } else {
+            q.waiting.push_back(request)
         }
     });
     pump();
@@ -66,24 +77,24 @@ fn pump() {
         if q.running.len() >= 2 {
             return None;
         }
-        let url = q.waiting.pop_front()?;
-        q.running.insert(url.clone());
-        Some(url)
+        let request = q.waiting.pop_front()?;
+        q.running.insert(request.clone());
+        Some(request)
     });
-    let Some(url) = next else { return };
+    let Some(request) = next else { return };
     std::thread::spawn(move || {
-        let image:Id=CLIENT.artwork(&url).ok().map_or(null_mut(),|bytes|{
+        let image:Id=CLIENT.artwork(&request.url).ok().map_or(null_mut(),|bytes|{
             autoreleasepool(|_| unsafe{
                 let data:Id=msg_send![class!(NSData),dataWithBytes:bytes.as_ptr().cast::<c_void>(),length:bytes.len()];
                 let source:Id=msg_send![class!(UIImage),imageWithData:data];
                 if source.is_null() {return null_mut();}
-                let scaled:Id=msg_send![source,imageByPreparingThumbnailOfSize:Size(252.,168.)];
+                let width=request.width();
+                let scaled:Id=msg_send![source,imageByPreparingThumbnailOfSize:Size(width,width*0.625)];
                 if scaled.is_null(){return null_mut();}
                 msg_send![scaled,retain]
             })
         });
-        // The callback owns the box and balances the thumbnail retain.
-        let result = Box::into_raw(Box::new((url, image)));
+        let result = Box::into_raw(Box::new((request, image)));
         unsafe {
             dispatch_async_f(&raw const _dispatch_main_q, result.cast(), finished);
         }
@@ -91,38 +102,35 @@ fn pump() {
 }
 
 extern "C" fn finished(raw: *mut c_void) {
-    let (url, image) = unsafe { *Box::from_raw(raw.cast::<(Url, Id)>()) };
-    let cache = IMAGES.with_borrow_mut(|q| {
-        q.running.remove(&url);
-        q.cache
+    let (request, image) = unsafe { *Box::from_raw(raw.cast::<(Request, Id)>()) };
+    let (cache, views) = IMAGES.with_borrow_mut(|q| {
+        q.running.remove(&request);
+        (q.cache, q.views)
     });
-    if !image.is_null() {
-        let (vc, indices) = APP.with_borrow(|a| {
-            let indices = a
-                .pages
-                .last()
-                .into_iter()
-                .flat_map(|p| p.1.iter().enumerate())
-                .filter(|(_, r)| cover(r) == Some(&url))
-                .map(|(i, _)| i)
-                .collect::<Vec<_>>();
-            (a.controller, indices)
-        });
-        unsafe {
-            let _: () = msg_send![cache,setObject:image,forKey:ns(url.as_str())];
-            if !indices.is_empty() && !vc.is_null() {
-                let table: Id = msg_send![vc, tableView];
-                for i in indices {
-                    let path: Id =
-                        msg_send![class!(NSIndexPath),indexPathForRow:i as isize,inSection:0isize];
-                    let cell: Id = msg_send![table,cellForRowAtIndexPath:path];
-                    if !cell.is_null() {
-                        let config: Id = msg_send![cell, contentConfiguration];
-                        let _: () = msg_send![config,setImage:image];
-                        let _: () = msg_send![cell,setContentConfiguration:config];
-                    }
-                }
+    let key = request.key();
+    unsafe {
+        if !image.is_null() {
+            let cost = (request.width().powi(2) * 2.5) as usize;
+            let _: () = msg_send![cache,setObject:image,forKey:key,cost:cost];
+        }
+        let iter: Id = msg_send![views, keyEnumerator];
+        let targets: Id = msg_send![iter, allObjects];
+        let count: usize = msg_send![targets, count];
+        for i in 0..count {
+            let view: Id = msg_send![targets,objectAtIndex:i];
+            let bound: Id = msg_send![views,objectForKey:view];
+            if bound.is_null() {
+                continue;
             }
+            let matches: Bool = msg_send![bound,isEqualToString:key];
+            if matches.as_bool() {
+                if !image.is_null() {
+                    let _: () = msg_send![view,setImage:image];
+                }
+                let _: () = msg_send![views,removeObjectForKey:view];
+            }
+        }
+        if !image.is_null() {
             let _: () = msg_send![image, release];
         }
     }

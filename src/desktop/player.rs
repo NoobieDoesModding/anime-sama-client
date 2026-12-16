@@ -9,18 +9,6 @@ use std::{
 };
 use url::Url;
 
-// libmpv2 references the nanosecond clock even when the player doesn't use it.
-// The Windows 7 build of libmpv only exports the same clock in microseconds.
-#[cfg(target_vendor = "win7")]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn mpv_get_time_ns(handle: *mut std::ffi::c_void) -> i64 {
-    unsafe extern "C" {
-        fn mpv_get_time_us(handle: *mut std::ffi::c_void) -> i64;
-    }
-    // SAFETY: Both libmpv clock functions take the same live mpv_handle.
-    unsafe { mpv_get_time_us(handle) }.saturating_mul(1_000)
-}
-
 struct Selection {
     season: usize,
     language: Season,
@@ -125,10 +113,14 @@ impl Player {
             return;
         }
         s.index = index;
-        let settings = ctx.data(|d| d.get_temp::<Settings>(Id::new("preferences")).unwrap_or_default());
+        let settings = ctx.data(|d| {
+            d.get_temp::<Settings>(Id::new("preferences"))
+                .unwrap_or_default()
+        });
         self.credits = AutoSkip::new(
             Episode::from_labels(&s.language, &episodes.labels, index),
-            settings.skip_intro, settings.skip_outro,
+            settings.skip_intro,
+            settings.skip_outro,
         );
         let hosts: Vec<_> = episodes.hosts(index).collect();
         if self.source.is_some_and(|host| !hosts.contains(&host)) {
@@ -175,7 +167,7 @@ impl Player {
                     .library
                     .history
                     .iter()
-                    .find(|e| e.title.slug == item.slug)
+                    .find(|e| e.title.slug == item.slug && !e.episode.starts_with("Chapitre "))
             {
                 selected.release_url = Some(last.season.clone());
                 selected.release = Some(format!("Épisode {}", last.episode));
@@ -194,6 +186,9 @@ impl Player {
                 .as_ref()
                 .and_then(|url| seasons[start].for_release(url))
                 .unwrap_or_else(|| seasons[start].clone());
+            if item.release_url.as_ref() != Some(initial.url()) || item.release.is_none() {
+                self.quick = false;
+            }
             self.load_season(ui.ctx(), client, start, initial);
             if let Some(selection) = &mut self.selection {
                 selection.preferred_episode = item.release.as_deref().and_then(|release| {
@@ -206,9 +201,25 @@ impl Player {
         s.episodes.poll(ui);
         if let Load::Ready(episodes) = &s.episodes
             && let Some(label) = s.preferred_episode.take()
-            && let Some(index) = episodes.labels.iter().position(|v| *v == label)
         {
-            s.index = index;
+            let entry = self
+                .library
+                .history
+                .iter()
+                .find(|e| e.season == *s.language.url() && e.episode == label);
+            if let Some(index) = entry
+                .and_then(|e| e.visit().locate(&episodes.labels))
+                .or_else(|| episodes.labels.iter().position(|v| *v == label))
+            {
+                s.index = index;
+            } else {
+                self.quick = false;
+            }
+        }
+        if let Load::Ready(eps) = &s.episodes
+            && !eps.available(s.index)
+        {
+            self.quick = false;
         }
         let mut resume = 0.;
         let mut season = s.season;
@@ -291,9 +302,9 @@ impl Player {
                     e.season == *s.language.url() && e.episode == episodes.labels[s.index]
                 }) {
                     resume = entry.resume();
-                    if self.quick {
-                        start = Some(s.index);
-                    }
+                }
+                if self.quick {
+                    start = Some(s.index);
                 }
                 self.quick = false;
                 if resume > 0. {
@@ -384,7 +395,8 @@ impl Player {
         if season != s.season {
             language = Some(seasons[season].clone());
         }
-        if let Some(target) = language {
+        if let Some(mut target) = language {
+            target.label = seasons[season].label.clone();
             let previous = match &s.episodes {
                 Load::Ready(eps) if s.season == season => Some(eps.labels[s.index].clone()),
                 _ => None,
@@ -422,6 +434,9 @@ impl Player {
             seconds: self.controls.position,
             duration: self.controls.duration,
             finished: self.controls.ended,
+            index: Some(s.index),
+            time: anime_sama::history::now(),
+            kind: s.language.label.clone(),
         };
         if let Err(e) = self.library.save(entry) {
             self.library.error = Some(e.to_string());
@@ -702,9 +717,15 @@ impl Controls {
             self.ended = self.started && mpv.get_property("eof-reached").unwrap_or(false);
             self.paused = mpv.get_property("pause").unwrap_or(false);
             self.buffering = mpv.get_property("paused-for-cache").unwrap_or(false);
-            if self.started && !self.ended && !self.paused && !self.buffering && credits.active()
+            if self.started
+                && !self.ended
+                && !self.paused
+                && !self.buffering
+                && credits.active()
                 && let Some(target) = credits.tick(self.position, self.duration)
-                && mpv.command("seek", &[&target.to_string(), "absolute+exact"]).is_ok()
+                && mpv
+                    .command("seek", &[&target.to_string(), "absolute+exact"])
+                    .is_ok()
             {
                 self.position = target;
                 self.last_progress = Some(Instant::now());

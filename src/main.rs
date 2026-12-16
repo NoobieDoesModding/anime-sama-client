@@ -30,11 +30,7 @@ fn supported() -> bool {
 fn edition() -> anime_sama::updates::Edition {
     use anime_sama::updates::Edition;
     if cfg!(windows) {
-        if option_env!("ANIME_SAMA_EDITION") == Some("legacy") {
-            Edition::Windows7
-        } else {
-            Edition::Windows
-        }
+        Edition::Windows
     } else {
         Edition::Linux
     }
@@ -66,6 +62,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Up to date");
             }
         }
+        #[cfg(feature = "desktop")]
+        Some("import-history" | "export-history") if args.len() == 2 => {
+            let mut lib = desktop::library::Library::open();
+            if let Some(error) = lib.error {
+                return Err(error.into());
+            }
+            let path = std::path::Path::new(&args[1]);
+            if args[0] == "import-history" {
+                println!("Imported: {}", lib.import(path)?);
+            } else {
+                println!("Exported: {}", lib.export(path)?);
+            }
+        }
         Some("latest") if args.len() == 1 => print_titles(&client.home()?.episodes),
         Some("scans") if args.len() == 1 => print_titles(&client.home()?.scans),
         Some("search") if (2..=3).contains(&args.len()) => {
@@ -92,7 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             #[cfg(feature = "desktop")]
             println!(
-                "Run without arguments for the desktop app, use --mute to start muted or update to install the new version."
+                "Run without arguments for the desktop app, use --mute to start muted or update to install the new version.\nHistory: import-history <file.json> | export-history <file.json>"
             );
         }
         #[cfg(not(feature = "desktop"))]

@@ -23,7 +23,7 @@ final class Api {
     static native long skipTarget(long session, long positionMs, long durationMs);
     static native void endSkip(long session);
     static native void downloadUpdate(String digest, String path, UpdateManager.Progress callback) throws IOException;
-    private static native byte[] request(String input) throws IOException;
+    static native byte[] request(String input) throws IOException;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService DATA = pool(3);
     private static final ExecutorService ART = pool(3);

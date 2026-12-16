@@ -17,10 +17,8 @@ pub struct Palette {
     pub ink: &'static str,
     pub muted: &'static str,
     pub accent: &'static str,
-    #[cfg(test)]
-    hero: &'static str,
-    #[cfg(test)]
-    glow: &'static str,
+    pub hero: &'static str,
+    pub glow: &'static str,
 }
 
 static PALETTES: LazyLock<Vec<Palette>> = LazyLock::new(|| {
@@ -48,7 +46,6 @@ pub fn settings() -> Page {
         "Réglages".into(),
         vec![
             Row("Apparence".into(), String::new(), Action::Appearance),
-            #[cfg(feature = "modern")]
             Row("Liquid Glass".into(), String::new(), Action::Glass),
             Row(
                 "Mises à jour".into(),

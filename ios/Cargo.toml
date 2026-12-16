@@ -7,9 +7,6 @@ publish = false
 [lib]
 crate-type = ["staticlib"]
 
-[features]
-modern = []
-
 [dependencies]
 anime-sama = { path = "..", default-features = false }
 serde = { version = "1", features = ["derive"] }

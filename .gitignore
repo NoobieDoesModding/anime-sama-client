@@ -8,3 +8,5 @@
 *.keystore
 /dist/
 /ios/target/
+/tv/target/
+/tv/

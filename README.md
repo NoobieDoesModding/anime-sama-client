@@ -2,7 +2,15 @@
 
 **Français** · [English](README.en.md) · [Site du projet](https://noobiedoesmodding.github.io/anime-sama-client/) · [Notes de version](https://github.com/NoobieDoesModding/anime-sama-client/releases/tag/Release-1)
 
-Anime-Sama Client est une application non officielle pour parcourir le catalogue [Anime-Sama](https://anime-sama.tv/), regarder des épisodes et retrouver ses favoris sans créer de compte. Les applications pour ordinateur et mobile partagent un noyau Rust, également accessible en ligne de commande et sous forme de bibliothèque.
+Anime-Sama Client est une application indépendante pour explorer le catalogue d’[Anime-Sama](https://anime-sama.tv/), regarder des épisodes et retrouver ses favoris sans compte. Le client de bureau, les applications mobiles, l’outil en ligne de commande et la bibliothèque partagent un noyau Rust.
+
+[Télécharger](#télécharger-la-version-1) · [Découvrir les fonctions](#catalogue-et-lecture) · [Compiler le client](#installation-et-compilation-par-plateforme) · [Utiliser le terminal](#utiliser-lapplication-dans-le-terminal)
+
+[![Accueil du client de bureau avec les titres à la une et les derniers épisodes](assets/preview.png)](https://noobiedoesmodding.github.io/anime-sama-client/#apercus)
+
+- **Sur ordinateur** — Choisissez entre les vues magazine, mosaïque et liste compacte. La section [Ma liste sur ordinateur](#ma-liste-sur-ordinateur) détaille les favoris et la progression.
+- **Sur mobile** — Retrouvez le catalogue et vos favoris sur Android et iOS. Consultez les [aperçus Android](#interface-mobile-en-développement).
+- **Consoles** — Les versions pour Wii U, PS Vita, Nintendo 3DS et Xbox 360 sont expérimentales. Les [guides par plateforme](#installation-et-compilation-par-plateforme) précisent les essais réalisés et la procédure de compilation.
 
 ## Télécharger la version 1
 
@@ -15,7 +23,7 @@ Anime-Sama Client est une application non officielle pour parcourir le catalogue
 
 **Depuis Beta-1**, installez la version 1 manuellement. Sur mobile, conservez le même identifiant d’application et la même identité de signature, puis installez la mise à jour sans désinstaller l’application pour préserver vos favoris.
 
-Windows 7 SP1 x64 reste expérimental. Donc non incluse dans le repository de la version 1.
+La prise en charge de Windows 7 SP1 x64 reste expérimentale et n’est pas incluse dans cette version.
 
 ## Nouveautés de la version 1
 
@@ -25,13 +33,30 @@ Windows 7 SP1 x64 reste expérimental. Donc non incluse dans le repository de la
 
 Chaque téléchargement de mise à jour nécessite votre accord. Le client vérifie la taille du fichier et son empreinte SHA-256. Sur ordinateur, relancez l’application après l’installation. Sur Android, confirmez l’installation lorsque le système vous y invite. Sur iOS, exportez le fichier IPA et signez-le avant de l’installer.
 
-![Interface sur ordinateur avec les titres à la une et les derniers épisodes](assets/preview.png)
-
 ## Catalogue et lecture
 
 Recherchez une série par son titre ou lancez une recherche vide pour parcourir le catalogue. Depuis la fiche, choisissez une saison, une langue et un épisode. Vous pouvez enregistrer vos favoris dans **Ma liste** sur chaque appareil.
 
-Sur ordinateur, le client conserve également l’historique, le statut de chaque série et la position de lecture de chaque épisode. La lecture automatique permet d’enchaîner les épisodes d’une même saison.
+### Historique et sauvegardes JSON (version de développement)
+
+Ouvrez **Ma liste → Historique** pour retrouver les épisodes lancés, du plus récent au plus ancien. Les éditions VF et VOSTFR sont distinctes. Chaque appareil conserve son historique localement. Les liens vidéo temporaires ne sont jamais enregistrés.
+
+| Version | Utilisation |
+| --- | --- |
+| Windows et Linux | Déposez le JSON dans l’onglet Historique ou collez son chemin, puis cliquez sur **Importer**. Pour **Exporter**, choisissez un nouveau nom de fichier. |
+| Android et iOS | Dans **Historique**, choisissez un fichier JSON à importer ou exportez votre historique. Le client conserve jusqu’à 500 entrées. |
+| Wii U, PS Vita, Nintendo 3DS et Xbox 360 | Ouvrez **Historique** en tête de liste pour relancer l’un des 128 derniers épisodes. Les guides des consoles indiquent où copier une sauvegarde initiale. |
+
+[Exemple JSON fictif](examples/history.json) · L’import lit la catégorie `histo` des sauvegardes Anime-Sama v1. Les favoris et les statuts restent inchangés. Sur ordinateur et mobile, les chapitres importés ouvrent la page des scans dans le navigateur. Les consoles conservent uniquement les vidéos. Un fichier JSON contient des données de visionnage personnelles. Ne le publiez pas.
+
+Le JSON identifie l’épisode sans préciser la seconde de lecture. Sur ordinateur, les positions déjà enregistrées dans SQLite restent prioritaires. La lecture automatique permet d’enchaîner les épisodes d’une même saison.
+
+Avec l’exécutable de bureau, vous pouvez également utiliser le terminal.
+
+```sh
+./anime-sama import-history sauvegarde.json
+./anime-sama export-history historique.json
+```
 
 ### Saut automatique des génériques (expérimental)
 
@@ -45,11 +70,43 @@ Pour rechercher les repères, le client envoie à AniSkip l’identifiant MyAnim
 
 Les commandes de compilation se lancent depuis la racine du dépôt. Les scripts placent les fichiers générés dans `dist/`.
 
+### Interface mobile en développement
+
+Les versions de développement Android et iOS 16+ partagent une barre flottante avec quatre onglets, **Découvrir**, **Catalogue**, **Épisodes** et **Ma liste**. L’accueil réunit une sélection à l’affiche et des rangées horizontales. Touchez l’icône des curseurs en haut de l’écran pour ouvrir les réglages.
+
+[Aperçu Android en mode clair](assets/android-preview.png) · [Thème Crépuscule](assets/android-dusk.png)
+
+### Wii U — Aroma et Cemu (expérimental)
+
+[Anime-Sama Wii U](wiiu/README.md) accède directement au catalogue et aux épisodes par Internet. Aucun PC ni serveur local n’est nécessaire sur la console. L’accueil reprend les rubriques des versions mobile et PC. Le GamePad propose la navigation tactile, un clavier et les commandes de lecture. La croix et les boutons permettent aussi de tout contrôler sans GamePad.
+
+Copiez `Anime-Sama.wuhb` dans `wiiu/apps/` sur la carte SD pour Aroma. Dans Cemu, ouvrez directement `Anime-Sama.rpx`. La lecture a été testée dans Cemu 2.6 avec des flux HLS compatibles. Le fonctionnement sur console physique reste à confirmer.
+
+[Aperçu Wii U](assets/wiiu-tv.png) · [Écran du GamePad](assets/wiiu-gamepad.png) · [Installation, commandes et compilation](wiiu/README.md)
+
+### PS Vita — VitaShell et Vita3K (expérimental)
+
+[Anime-Sama pour PS Vita](vita/README.md) se connecte directement en Wi-Fi au catalogue et aux épisodes. Installez `Anime-Sama.vpk` avec VitaShell sur une console compatible homebrew. Vous pouvez transférer le fichier depuis un téléphone. La recherche et les listes sont tactiles. Les gâchettes changent d’onglet et le pavé arrière permet de parcourir la vidéo.
+
+[Capture dans Vita3K](assets/vita-preview.png) · [Installation, commandes et compilation](vita/README.md). La lecture a été testée dans Vita3K. Le fonctionnement sur console physique reste à confirmer.
+
+### Nintendo 3DS — Homebrew Launcher et Azahar (expérimental)
+
+[Anime-Sama sur 3DS](3ds/README.md) charge le catalogue et les épisodes directement en Wi-Fi, sans PC. L’écran du haut affiche les fiches et la vidéo. En bas, utilisez le clavier tactile, les quatre onglets et les commandes de lecture. Les boutons permettent aussi de naviguer.
+
+[Aperçu dans Azahar](assets/3ds-preview.png) · [Installation et commandes](3ds/README.md). La lecture logicielle peut saccader. Les tests ont été réalisés dans Azahar, sans essai sur console physique.
+
+### Xbox 360 — Xenia Edge (expérimental)
+
+[Anime-Sama sur Xbox 360](xbox360/README.md) charge le catalogue et les épisodes directement en HTTPS. Ouvrez `Anime-Sama.xex` dans Xenia Edge ou extrayez le ZIP et lancez `Anime-Sama/default.xex`. Utilisez **X** pour rechercher, **Y** pour les favoris et **START** pour une mire avec son sans connexion.
+
+[Aperçu dans Xenia Edge](assets/xbox360-preview.png) · [Commandes et compilation](xbox360/README.md). La lecture a été testée sur émulateur. Le fonctionnement sur console physique reste à confirmer.
+
 ### Android
 
 L’APK prend en charge les architectures ARMv7, ARM64, x86 et x86-64. Le lecteur AndroidX Media3 propose la lecture en plein écran, la reprise et le relancement. Sélectionnez **Source → Auto** pour essayer un autre hébergeur en cas d’erreur. **Ma liste** est enregistrée dans une base SQLite privée sur l’appareil.
 
-Dans **Paramètres → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer le thème Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore ou Noël. Sélectionnez **Automatique** pour suivre les préférences du système. L’application mémorise votre choix.
+Dans **Réglages → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer le thème Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore ou Noël. Sélectionnez **Automatique** pour suivre les préférences du système. L’application mémorise votre choix.
 
 Sur Android 6 et 7, l’application ajoute le [certificat racine ISRG Root X1](https://letsencrypt.org/docs/certificate-compatibility/) aux autorités utilisées pour la lecture vidéo. La vérification des noms de domaine reste active.
 
@@ -82,20 +139,13 @@ scripts/build-ios.sh
 
 ### Windows
 
-Extrayez l’archive dans un dossier dédié, puis lancez `anime-sama.exe`.
+Le client pour Windows 10 et 11 x64 utilise libmpv 0.42.0 et nécessite un pilote graphique compatible avec OpenGL. Extrayez l’archive dans un dossier accessible en écriture pour permettre les mises à jour, puis lancez `anime-sama.exe`. Gardez `libmpv-2.dll` à côté de l’exécutable.
 
-- Windows 10 et 11 x64 utilisent libmpv 0.42.0.
-- La version Windows 7 est expérimentale et demande un système à jour avec le runtime C universel de Microsoft.
-- Gardez `libmpv-2.dll` à côté de l’exécutable.
-- Les deux versions demandent un pilote graphique compatible avec OpenGL.
-
-Installez le client dans un dossier accessible en écriture pour permettre les mises à jour depuis l’application. L’archive de mise à jour Windows 7 nécessite une installation existante avec `libmpv-2.dll`. L’archive expérimentale complète est réservée à un usage personnel.
-
-La compilation des archives Windows sous Linux nécessite la chaîne Rust nightly et les outils de compilation croisée MinGW-w64 et LLVM.
+La compilation de l’archive Windows sous Linux nécessite Rust stable, MinGW-w64 et LLVM.
 
 ```sh
-rustup toolchain install nightly --component rust-src
-RUSTUP_TOOLCHAIN=nightly scripts/build-windows.sh
+rustup target add x86_64-pc-windows-gnu
+scripts/build-windows.sh
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 

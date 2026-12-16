@@ -2,7 +2,15 @@
 
 [Français](README.md) · **English** · [Project website](https://noobiedoesmodding.github.io/anime-sama-client/) · [Release notes](https://github.com/NoobieDoesModding/anime-sama-client/releases/tag/Release-1)
 
-Anime-Sama Client is an unofficial app for browsing the [Anime-Sama](https://anime-sama.tv/) catalogue, watching episodes and saving favourites without an account. The desktop and mobile apps share a Rust core that is also available as a command-line tool and a library.
+Anime-Sama Client is an independent app for browsing the [Anime-Sama](https://anime-sama.tv/) catalogue, watching episodes and accessing your favourites without an account. The desktop and mobile apps, command-line tool and Rust library share the same core.
+
+[Download](#download-release-1) · [Explore features](#catalogue-and-playback) · [Build the client](#installation-and-builds-by-platform) · [Use the terminal](#use-the-terminal-client)
+
+[![Desktop home screen with featured shows and recent episodes](assets/preview.png)](https://noobiedoesmodding.github.io/anime-sama-client/#apercus)
+
+- **Desktop** — Choose the magazine, grid or compact list layout. See [My List on desktop](#my-list-on-desktop) for favourites and playback progress.
+- **Mobile** — Browse the catalogue and access your favourites on Android and iOS. See the [Android screenshots](#mobile-interface-in-development).
+- **Consoles** — Builds for Wii U, PS Vita, Nintendo 3DS and Xbox 360 are experimental. The [platform guides](#installation-and-builds-by-platform) explain how to build them and which devices have been tested.
 
 ## Download Release 1
 
@@ -15,7 +23,7 @@ Anime-Sama Client is an unofficial app for browsing the [Anime-Sama](https://ani
 
 **Upgrading from Beta-1** requires a manual installation of Release 1. To keep your favourites on mobile, use the same application ID and signing identity and install the update over the existing app.
 
-Windows 7 SP1 x64 support remains experimental. This is thus not included in the release.
+Windows 7 SP1 x64 support remains experimental and is not included in this release.
 
 ## What’s new in Release 1
 
@@ -25,13 +33,30 @@ Windows 7 SP1 x64 support remains experimental. This is thus not included in the
 
 Each update download requires your approval. The client verifies the file size and SHA-256 digest. Restart the desktop app after installation. Android prompts you to confirm installation. On iOS, export the IPA and sign it before installing it.
 
-![Desktop client showing featured titles and the latest episodes](assets/preview.png)
-
 ## Catalogue and playback
 
 Search for a series by name or submit an empty search to browse the catalogue. Open a title, then choose a season, language and episode. You can save favourites in **My List** on each device.
 
-The desktop app also tracks viewing history, series status and the last playback position for each episode. Enable autoplay to continue to the next episode in the same season.
+### History and JSON backups (development builds)
+
+Open **My List → History** to revisit episodes, most recent first. Each device keeps its own history. French dubbed and subtitled versions are separate. Temporary media links are never saved.
+
+| Version | How to use history |
+| --- | --- |
+| Windows and Linux | Drop the JSON file onto the History tab or paste its path and click **Import**. Use a new filename to **Export**. |
+| Android and iOS | Open **Ma liste → Historique** to import or export JSON. The app keeps up to 500 entries. |
+| Wii U, PS Vita, Nintendo 3DS and Xbox 360 | Select **Historique** at the top of **Ma liste** to replay one of the last 128 episodes. See the console guides for initial backup locations. |
+
+[Sample JSON with fictional data](examples/history.json) · The importer reads the `histo` category from Anime-Sama v1 backups and leaves favourites and statuses unchanged. On desktop and mobile, imported chapters open the scans page in a browser. Consoles and TVs only keep videos. Keep your JSON file private.
+
+JSON identifies episodes without a playback position. The desktop app preserves existing SQLite playback positions and supports autoplay within the same season.
+
+With the desktop executable you can also use these commands.
+
+```sh
+./anime-sama import-history backup.json
+./anime-sama export-history history.json
+```
 
 ### Automatic intro and outro skipping (experimental)
 
@@ -45,11 +70,43 @@ To look up timestamps, the client sends the series’ MyAnimeList ID, episode nu
 
 Run the build commands from the repository root. The build scripts place generated files in `dist/`.
 
+### Mobile interface in development
+
+The Android and iOS 16+ development builds share a floating navigation bar with four tabs, **Découvrir** (Discover), **Catalogue**, **Épisodes** (Episodes) and **Ma liste** (My List). The home screen features a spotlight banner and horizontal rows. Tap the sliders icon at the top to open settings.
+
+[Android light theme preview](assets/android-preview.png) · [Crépuscule theme](assets/android-dusk.png)
+
+### Wii U — Aroma and Cemu (experimental)
+
+[Anime-Sama Wii U](wiiu/README.md) loads the catalogue and streams episodes directly over the internet. No PC or local server is required on the console. The home screen follows the desktop and mobile layouts. The GamePad provides touch navigation, a keyboard and playback controls. All actions are also accessible using the D-pad and buttons without a GamePad.
+
+Copy `Anime-Sama.wuhb` to `wiiu/apps/` on the SD card for Aroma. In Cemu, open `Anime-Sama.rpx` directly. Playback was tested with compatible HLS streams in Cemu 2.6. Testing on a physical Wii U is still pending.
+
+[Wii U screenshot](assets/wiiu-tv.png) · [GamePad screen](assets/wiiu-gamepad.png) · [Setup, controls and build instructions in French](wiiu/README.md)
+
+### PS Vita — VitaShell and Vita3K (experimental)
+
+[Anime-Sama for PS Vita](vita/README.md) connects directly over Wi-Fi to browse the catalogue and stream episodes. Install `Anime-Sama.vpk` with VitaShell on a homebrew-enabled console. You can transfer it from a phone. Use the touchscreen to search and browse, the shoulder buttons to switch tabs and the rear touch pad to seek.
+
+[Vita3K screenshot](assets/vita-preview.png) · [Installation, controls and build instructions in French](vita/README.md). Playback has been tested in Vita3K. Testing on a physical PS Vita is still pending.
+
+### Nintendo 3DS — Homebrew Launcher and Azahar (experimental)
+
+[Anime-Sama for 3DS](3ds/README.md) loads the catalogue and streams episodes directly over Wi-Fi without a PC. The upper screen shows series details and video. The touch screen has four tabs, a keyboard and playback controls. You can also use the buttons.
+
+[Azahar screenshot](assets/3ds-preview.png) · [Setup and controls in French](3ds/README.md). Software playback can stutter. Testing was limited to Azahar. Physical consoles remain untested.
+
+### Xbox 360 — Xenia Edge (experimental)
+
+[Anime-Sama for Xbox 360](xbox360/README.md) loads the catalogue and streams episodes directly over HTTPS. Open `Anime-Sama.xex` in Xenia Edge or unpack the ZIP and open `Anime-Sama/default.xex`. Press **X** for search, **Y** for favourites and **START** for the offline audio and video test.
+
+[Xenia Edge screenshot](assets/xbox360-preview.png) · [Controls and build instructions in French](xbox360/README.md). Playback was tested in the emulator. Physical consoles remain untested.
+
 ### Android
 
 The APK supports ARMv7, ARM64, x86 and x86-64. The AndroidX Media3 player supports fullscreen playback, resume and retry. Choose **Source → Auto** to try another host after a playback error. **My List** is stored in a private SQLite database on the device.
 
-Under **Paramètres → Apparence**, tap a [theme preview](assets/android-themes.png) to apply Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore or Noël. Select **Automatique** to follow the system appearance. The app remembers your choice.
+Under **Réglages → Apparence**, tap a [theme preview](assets/android-themes.png) to apply Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore or Noël. Select **Automatique** to follow the system appearance. The app remembers your choice.
 
 On Android 6 and 7, the app adds the [ISRG Root X1 root certificate](https://letsencrypt.org/docs/certificate-compatibility/) to the authorities used for video playback. Certificate and domain verification remain enabled.
 
@@ -82,20 +139,13 @@ scripts/build-ios.sh
 
 ### Windows
 
-Extract the ZIP into a dedicated folder, then launch `anime-sama.exe`.
+The Windows 10 and 11 x64 client uses libmpv 0.42.0 and requires a graphics driver with OpenGL support. Extract the ZIP into a writable folder to allow in-app updates, then launch `anime-sama.exe`. Keep `libmpv-2.dll` next to the executable.
 
-- Windows 10 and 11 x64 use libmpv 0.42.0.
-- The Windows 7 build is experimental and requires an up-to-date system with the Microsoft Universal C Runtime.
-- Keep `libmpv-2.dll` next to the executable.
-- Both builds require a graphics driver with OpenGL support.
-
-Install the desktop client in a writable folder to allow in-app updates. The Windows 7 update archive requires an existing installation with `libmpv-2.dll`. The full experimental archive is for personal use only.
-
-Building Windows archives on Linux requires nightly Rust and the MinGW-w64 and LLVM cross-compilation tools.
+Building the Windows archive on Linux requires stable Rust, MinGW-w64 and LLVM.
 
 ```sh
-rustup toolchain install nightly --component rust-src
-RUSTUP_TOOLCHAIN=nightly scripts/build-windows.sh
+rustup target add x86_64-pc-windows-gnu
+scripts/build-windows.sh
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
