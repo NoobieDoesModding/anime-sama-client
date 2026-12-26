@@ -1,37 +1,33 @@
-# Anime-Sama Client
+# Anime-Sama Client — Release 3 (version 1.3)
 
-**Français** · [English](README.en.md) · [Site du projet](https://noobiedoesmodding.github.io/anime-sama-client/) · [Notes de version](https://github.com/NoobieDoesModding/anime-sama-client/releases/tag/Release-1)
+**Français** · [English](README.en.md) · [Notes de la Release 3](RELEASE-3.md) · [Versions publiées](https://github.com/NoobieDoesModding/anime-sama-client/releases)
 
-Anime-Sama Client est une application indépendante pour explorer le catalogue d’[Anime-Sama](https://anime-sama.tv/), regarder des épisodes et retrouver ses favoris sans compte. Le client de bureau, les applications mobiles, l’outil en ligne de commande et la bibliothèque partagent un noyau Rust.
+Anime-Sama Client est une application indépendante pour explorer le catalogue d’[Anime-Sama](https://anime-sama.tv/), regarder des épisodes, lire des mangas et retrouver ses favoris sans compte.
 
-[Télécharger](#télécharger-la-version-1) · [Découvrir les fonctions](#catalogue-et-lecture) · [Compiler le client](#installation-et-compilation-par-plateforme) · [Utiliser le terminal](#utiliser-lapplication-dans-le-terminal)
+![Accueil du client de bureau](assets/preview.png)
 
-[![Accueil du client de bureau avec les titres à la une et les derniers épisodes](assets/preview.png)](https://noobiedoesmodding.github.io/anime-sama-client/#apercus)
+## Nouveautés de la version 1.3
 
-- **Sur ordinateur** — Choisissez entre les vues magazine, mosaïque et liste compacte. La section [Ma liste sur ordinateur](#ma-liste-sur-ordinateur) détaille les favoris et la progression.
-- **Sur mobile** — Retrouvez le catalogue et vos favoris sur Android et iOS. Consultez les [aperçus Android](#interface-mobile-en-développement).
-- **Consoles** — Les versions pour Wii U, PS Vita, Nintendo 3DS et Xbox 360 sont expérimentales. Les [guides par plateforme](#installation-et-compilation-par-plateforme) précisent les essais réalisés et la procédure de compilation.
+- **Téléchargements** — Choisissez un épisode ou une saison. La file affiche la progression et le débit. Sur Android, la notification permet de piloter le transfert lorsque l’application est réduite.
+- **Lecture de mangas** — Sur console, ouvrez **Ma liste → Mangas** pour rechercher un titre sur MangaDex, lire en français ou en anglais et reprendre à la dernière page.
+- **Interface** — Le bureau propose [63 dispositions](LAYOUTS.md). Le focus animé accompagne la navigation. Sur console, ouvrez **Ma liste → Apparence** pour choisir un thème.
+- **Consoles** — Le port PS4 prend en charge les touches DualShock, les affiches en haute définition et le rendu en 1080p. Sur Switch, les menus et le lecteur prennent aussi en charge le tactile.
 
-## Télécharger la version 1
+## Choisir sa plateforme
 
-| Plateforme | Téléchargement | Installation |
-| --- | --- | --- |
-| Windows 10 et 11 x64 | [Archive ZIP](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-Windows-x64.zip) | Extrayez tous les fichiers dans un même dossier, puis lancez `anime-sama.exe`. |
-| Linux x86-64 | [Exécutable](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/anime-sama) | Installez libmpv, puis exécutez `chmod +x anime-sama` et `./anime-sama`. |
-| Android 6 et versions ultérieures | [APK signé](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-Android.apk) | Ouvrez le fichier sur l’appareil et confirmez l’installation. |
-| iOS 16 et versions ultérieures, ARM64 | [IPA non signé](https://github.com/NoobieDoesModding/anime-sama-client/releases/download/Release-1/Anime-Sama-iOS16-arm64-unsigned.ipa) | Signez le prototype avec votre certificat et votre profil de provisionnement avant l’installation. |
+| Plateforme | Installation et état |
+| --- | --- |
+| Windows et Linux | [Compilation du client de bureau](#windows). Le lecteur utilise libmpv. |
+| Android | [Compilation de l’APK](#android). Pour conserver vos données, utilisez le même identifiant et la même clé de signature. |
+| iOS 16+ | [Compilation et signature](ios/README.md). Le système peut suspendre les transferts lorsque l’application passe en arrière-plan. |
+| PS4 | [Guide PS4 et shadPS4](playstation/README.md). Port expérimental. |
+| Switch | [Compilation et commandes](switch/README.md). |
+| Wii U, 3DS, Vita et Xbox 360 | [Wii U](wiiu/README.md) · [3DS](3ds/README.md) · [Vita](vita/README.md) · [Xbox 360](xbox360/README.md). Ports expérimentaux. |
+| PS3 et PS5 | [Vérifications de compilation](playstation/README.md). Aucun paquet installable fourni. |
 
-**Depuis Beta-1**, installez la version 1 manuellement. Sur mobile, conservez le même identifiant d’application et la même identité de signature, puis installez la mise à jour sans désinstaller l’application pour préserver vos favoris.
+La Release 3 correspond au tag `Release-3` et à la version logicielle `1.3.0`. Consultez les [publications GitHub](https://github.com/NoobieDoesModding/anime-sama-client/releases) pour les fichiers disponibles. Les archives de code source nécessitent une compilation.
 
-La prise en charge de Windows 7 SP1 x64 reste expérimentale et n’est pas incluse dans cette version.
-
-## Nouveautés de la version 1
-
-- **Mises à jour** — Au démarrage, le client recherche une mise à jour compatible sur [GitHub Releases](https://github.com/NoobieDoesModding/anime-sama-client/releases), au maximum une fois par jour. Vous pouvez désactiver cette vérification ou la lancer manuellement depuis les paramètres.
-- **Interface** — Le client adopte un nouveau logo et de nouvelles icônes. Sur Android et iOS, une galerie présente sept thèmes et un mode automatique qui suit les préférences du système.
-- **Performances sur iOS** — Le catalogue charge au maximum deux illustrations à la fois et les redimensionne avant affichage pour limiter la consommation de mémoire.
-
-Chaque téléchargement de mise à jour nécessite votre accord. Le client vérifie la taille du fichier et son empreinte SHA-256. Sur ordinateur, relancez l’application après l’installation. Sur Android, confirmez l’installation lorsque le système vous y invite. Sur iOS, exportez le fichier IPA et signez-le avant de l’installer.
+[Catalogue et lecture](#catalogue-et-lecture) · [Compilation](#installation-et-compilation-par-plateforme) · [Commandes hors ligne](MOTION.md) · [Terminal](#utiliser-lapplication-dans-le-terminal)
 
 ## Catalogue et lecture
 
@@ -60,7 +56,44 @@ Avec l’exécutable de bureau, vous pouvez également utiliser le terminal.
 
 ### Saut automatique des génériques (expérimental)
 
-Cette fonction est disponible dans le code source pour Windows, Linux et Android. Elle reste à intégrer sur iOS et ne figure pas dans les fichiers de la version 1.
+Cette fonction est disponible dans le code source pour Windows, Linux et Android. L’intégration iOS reste à réaliser.
+
+### Modifier l’adresse d’Anime-Sama
+
+Sur ordinateur, ouvrez **Paramètres → Site Anime-Sama**. Sur Android et iOS, ouvrez **Réglages → Site Anime-Sama**. Saisissez le domaine ou son adresse HTTPS sans chemin, puis choisissez **Enregistrer**. **Rétablir** restaure l’adresse par défaut.
+
+Sur Wii U, 3DS, Vita et Xbox 360, ouvrez **Ma liste → Réglages : site Anime-Sama**. Saisissez uniquement le domaine puis validez avec **OK**. Le client ajoute HTTPS. Videz le champ et validez pour rétablir l’adresse par défaut. La console enregistre le domaine à côté des favoris si le stockage est accessible en écriture.
+
+Utilisez un domaine de confiance qui conserve le format du catalogue et du lecteur. Ce réglage ne modifie ni MangaDex ni les mises à jour.
+
+### Profils et reprise sur Android
+
+Au démarrage, choisis un profil ou crée le tien. Touche l’avatar dans l’en-tête pour changer de profil ou modifier le nom et la couleur. Le profil « Moi » conserve la liste et l’historique des versions précédentes. Les six profils locaux possibles partagent les téléchargements et les réglages. Ils ne sont pas protégés par un code.
+
+Chaque profil a ses favoris, son historique dans **Ma liste** et ses positions de lecture vidéo. L’export JSON contient les épisodes, sans les minutages ni les lectures MangaDex. Dans **Mangas**, sélectionne un chapitre pour le lire, fais glisser la page pour avancer ou reculer, et touche deux fois ou pince pour zoomer. La rangée **Reprendre** retrouve la dernière page affichée pour les 30 derniers chapitres.
+
+Sur iOS et les consoles, ouvre **Ma liste → Historique** pour revoir un épisode. Les consoles enregistrent aussi les lectures hors ligne. Sur PC, la commande `anime-sama history` utilise la bibliothèque de la version bureau.
+
+### Lecture hors ligne
+
+Depuis la fiche d’une série, sélectionnez la saison et la langue, puis téléchargez un épisode ou la saison. Sur console, ouvrez d’abord l’épisode pour afficher ces choix. Les épisodes récents sont dans **Découvrir**. L’onglet **Hors ligne** donne accès aux téléchargements terminés même si le site ne répond plus.
+
+Le lecteur prend en charge les listes HLS terminées avec segments MPEG-TS non chiffrés. L’estimation de l’espace nécessaire se base sur un segment et peut varier. Le téléchargement conserve les segments terminés. Après une longue coupure, relancez le même téléchargement à qualité identique. Sur ordinateur, **Hors ligne → Reprendre le téléchargement** relance la dernière demande interrompue. Sur ordinateur et console, laissez l’application ouverte. Sur Android, utilisez la notification pour suspendre, reprendre ou annuler un transfert.
+
+Sur ordinateur et Android, si la lecture en ligne se bloque, choisissez **Continuer hors ligne** lorsqu’une copie locale existe. Sur console, validez la proposition pour reprendre au début du segment correspondant. Sur iOS, le lecteur utilise d’abord la copie déjà disponible.
+
+Les fichiers sont stockés dans le dossier de données de l’application sur ordinateur et mobile, et à côté des favoris sur console. Sur Xbox 360, la limite de la sauvegarde se manifeste à l’écriture. Utilisez uniquement des contenus dont vous avez le droit de conserver une copie.
+
+### MangaDex
+
+Sur console, ouvrez **Ma liste → Mangas**. Recherchez un titre dans cette
+rubrique puis choisissez un chapitre FR ou EN. Gauche et droite changent de
+page, haut et bas font défiler, la touche de validation change le zoom et
+la touche de recherche masque les commandes. **Reprendre** rouvre le dernier
+chapitre à la page enregistrée dans `manga.bin`. La lecture nécessite Internet.
+Voir [le lecteur pour consoles](wiiu/MANGA.md).
+
+Les versions bureau, Android et iOS proposent un onglet **Mangas** connecté à MangaDex. Vous pouvez parcourir les titres, ouvrir les chapitres disponibles en français ou en anglais et lire les pages depuis l’application.
 
 Dans les versions de test, les options **Passer l’intro** et **Passer l’outro** sont activées par défaut et se règlent séparément dans les paramètres. Le lecteur utilise les repères [AniSkip](https://api.aniskip.com/docs) pour préserver les scènes avant le générique d’ouverture et après le générique de fin. Sans repères compatibles, la lecture continue normalement. Chaque générique est sauté une seule fois par lecture, ce qui permet de le revoir en revenant en arrière.
 
@@ -69,6 +102,17 @@ Pour rechercher les repères, le client envoie à AniSkip l’identifiant MyAnim
 ## Installation et compilation par plateforme
 
 Les commandes de compilation se lancent depuis la racine du dépôt. Les scripts placent les fichiers générés dans `dist/`.
+
+### Préparer les icônes
+
+Après clonage, générez les icônes avant de compiler le client de bureau ou les consoles. Les fichiers produits restent locaux.
+
+```sh
+python -m pip install Pillow resvg-py
+python scripts/platform-icons.py
+```
+
+Pour la PS4 et les vérifications PS5, installez la cible Rust avec `rustup target add x86_64-unknown-freebsd`. Pour la Switch, utilisez `rustup target add aarch64-unknown-none`.
 
 ### Interface mobile en développement
 
@@ -106,7 +150,7 @@ Copiez `Anime-Sama.wuhb` dans `wiiu/apps/` sur la carte SD pour Aroma. Dans Cemu
 
 L’APK prend en charge les architectures ARMv7, ARM64, x86 et x86-64. Le lecteur AndroidX Media3 propose la lecture en plein écran, la reprise et le relancement. Sélectionnez **Source → Auto** pour essayer un autre hébergeur en cas d’erreur. **Ma liste** est enregistrée dans une base SQLite privée sur l’appareil.
 
-Dans **Réglages → Apparence**, touchez [un aperçu](assets/android-themes.png) pour appliquer le thème Clair, Sombre, Sakura, Matcha, Crépuscule, Aurore ou Noël. Sélectionnez **Automatique** pour suivre les préférences du système. L’application mémorise votre choix.
+Dans **Réglages → Apparence**, touchez [un aperçu](assets/android-themes.png) pour choisir parmi les palettes disponibles. Sélectionnez **Automatique** pour suivre les préférences du système. L’application mémorise votre choix.
 
 Sur Android 6 et 7, l’application ajoute le [certificat racine ISRG Root X1](https://letsencrypt.org/docs/certificate-compatibility/) aux autorités utilisées pour la lecture vidéo. La vérification des noms de domaine reste active.
 
@@ -169,7 +213,9 @@ Ouvrez les [paramètres](assets/settings.png) avec la roue dentée ou **Ctrl+,**
 | [Mosaïque](assets/mosaic.png) | Navigation en haut de page et grandes illustrations |
 | [Liste compacte](assets/compact.png) | Une ligne par titre et navigation par icônes |
 
-Choisissez le thème Indigo, Minuit ou Sakura, passez du français à l’anglais ou désactivez les animations. L’application enregistre ces préférences dans `settings.json`.
+Dans **Paramètres → Interface**, choisissez parmi [63 dispositions réparties en sept familles](LAYOUTS.md). Le sélecteur près de la recherche permet aussi de changer de disposition en parcourant le catalogue. Survolez les miniatures dans Cinéma et Double vue, utilisez les flèches pour changer de groupe ou faites défiler les rangées de Pellicule horizontalement. Terminal affiche une liste sans couvertures.
+
+Une palette est suggérée pour chaque disposition. Choisissez parmi les thèmes partagés et les trois thèmes classiques du bureau, passez du français à l’anglais ou désactivez les animations. L’application enregistre ces préférences dans `settings.json`.
 
 ### Ma liste sur ordinateur
 
@@ -193,11 +239,16 @@ Depuis une fiche, choisissez une saison, une langue et un épisode, puis lancez 
 | --- | --- |
 | Ctrl+K | Ouvrir la recherche |
 | Entrée | Valider |
-| Échap | Quitter le lecteur ou revenir en arrière |
+| Échap | Fermer le menu, quitter le plein écran puis revenir en arrière |
+| Clic / double-clic sur la vidéo | Lecture ou pause / plein écran |
+| Clic sur le compteur | Alterner entre durée écoulée et temps restant |
+| S | Régler la vitesse de 0,5× à 2× |
+| E | Afficher les épisodes |
+| P / N | Épisode précédent / suivant |
 | Espace ou K | Lecture / Pause |
 | F | Plein écran |
 | I | Statistiques vidéo |
-| Gauche / Droite | Reculer / Avancer de 10 secondes |
+| J / L ou Gauche / Droite | Reculer / Avancer de 10 secondes |
 | Haut / Bas | Régler le volume |
 | M | Activer / Désactiver le son |
 | Ctrl+Q ou Ctrl+W | Fermer la fenêtre |
@@ -284,7 +335,7 @@ cargo test --locked --lib github_download -- --ignored
 
 ## Préparation des prochaines versions
 
-Le client reconnaît les tags de version sémantique comme `v0.2.0` et les anciens tags `Beta-N`. Il ignore les tags comme `Release-1`. Pour les prochaines publications, utilisez une version sémantique supérieure qui correspond à celle de `Cargo.toml`. Conservez les noms de fichiers définis dans le [script de préparation](scripts/prepare-release.sh). Ce script prépare les fichiers localement sans les publier.
+La version 1.3.0 reconnaît le tag `Release-3`. Pour les versions suivantes, préférez un tag sémantique correspondant à `Cargo.toml`. Le [script de préparation](scripts/prepare-release.sh) vérifie les fichiers locaux sans les publier.
 
 ## Crédits et licences des polices
 

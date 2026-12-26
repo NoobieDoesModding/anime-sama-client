@@ -1,5 +1,10 @@
 mod art;
+mod design;
+mod desk;
+use design::Design;
+mod downloads;
 pub(crate) mod library;
+mod reader;
 mod settings;
 use settings::{Interface, Settings, colors, prefs, tr};
 mod player;
@@ -20,9 +25,22 @@ use std::{
 
 const WHITE: Color32 = Color32::WHITE;
 
+pub(crate) fn load_site() {
+    if let Ok(value) =
+        watchlist::data_dir().and_then(|dir| std::fs::read_to_string(dir.join("site.txt")))
+    {
+        anime_sama::set_site(&value);
+    }
+}
+
 pub fn run(client: Client, muted: bool) -> eframe::Result {
-    let logo = image::load_from_memory(include_bytes!("../../assets/anime-sama-logo.png"))
-        .expect("Anime-Sama logo must be valid");
+    #[cfg(target_os = "windows")]
+    let icon_bytes = include_bytes!("../../assets/icons/windows-icon.png");
+    #[cfg(target_os = "linux")]
+    let icon_bytes = include_bytes!("../../assets/icons/linux-icon.png");
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    let icon_bytes = include_bytes!("../../assets/anime-sama-logo.png");
+    let logo = image::load_from_memory(icon_bytes).expect("Anime-Sama logo must be valid");
     let logo = logo.to_rgba8();
     let icon = Arc::new(IconData {
         rgba: logo.as_raw().clone(),
@@ -113,12 +131,24 @@ struct Search {
     result: Load<Page>,
 }
 
+struct MangaSearch {
+    query: String,
+    result: Load<Vec<anime_sama::manga::Manga>>,
+}
+
+struct MangaDetail {
+    manga: anime_sama::manga::Manga,
+    chapters: Load<Vec<anime_sama::manga::Chapter>>,
+    reader: Option<reader::Reader>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Section {
     Home,
     Catalogue,
-    Latest,
+    Downloads,
     List,
+    Manga,
 }
 
 struct App {
@@ -128,10 +158,14 @@ struct App {
     query: String,
     prefs: Settings,
     updater: update::Updater,
+    site_input: String,
     settings_open: bool,
     settings_error: Option<String>,
     search: Option<Search>,
+    manga_search: Option<MangaSearch>,
+    manga_detail: Option<MangaDetail>,
     detail: Option<(Title, Load<Details>)>,
+    latest: bool,
     section: Section,
     watchlist: Result<Watchlist, std::io::Error>,
     player: Player,
@@ -151,17 +185,23 @@ impl App {
                 ),
             };
         prefs.apply(&cc.egui_ctx);
+        let mut art = Artwork::new(client.clone());
+        art.desk.load();
         Self {
             home: Load::start(&cc.egui_ctx, &client, |c| c.home()),
-            art: Artwork::new(client.clone()),
+            art,
             client,
             query: String::new(),
             prefs,
             updater: update::Updater::new(&cc.egui_ctx, prefs.auto_update && crate::supported()),
+            site_input: anime_sama::site().to_string(),
             settings_open: false,
             settings_error,
             search: None,
+            manga_search: None,
+            manga_detail: None,
             detail: None,
+            latest: false,
             section: Section::Home,
             watchlist: Watchlist::open(),
             player: Player::new(cc, muted),
@@ -180,17 +220,42 @@ impl App {
         });
     }
 
+    fn browse_manga(&mut self, ctx: &Context, query: String) {
+        self.navigate(Section::Manga);
+        let search_query = query.clone();
+        let result = Load::start(ctx, &self.client, move |_: Client| {
+            anime_sama::manga::search(&search_query, 1)
+        });
+        self.query.clone_from(&query);
+        self.manga_search = Some(MangaSearch { query, result });
+    }
+
     fn navigate(&mut self, section: Section) {
         self.detail = None;
+        self.manga_detail = None;
         self.section = section;
+        self.latest = false;
         if self.search.take().is_some() || section == Section::Catalogue {
             self.art.new_page();
         }
         self.query.clear();
+        if section == Section::Manga
+            && let Some(search) = &self.manga_search
+        {
+            self.query.clone_from(&search.query);
+        }
         self.error = None;
     }
 
-    fn select(&mut self, ctx: &Context, title: Title) {
+    fn select(&mut self, ctx: &Context, mut title: Title) {
+        if let Some(url) = &mut title.release_url
+            && url.path().starts_with("/catalogue/")
+            && url.origin() != anime_sama::site().origin()
+        {
+            let path = url.path().to_owned();
+            *url = anime_sama::site();
+            url.set_path(&path);
+        }
         let slug = title.slug.clone();
         self.detail = Some((
             title,
@@ -201,7 +266,11 @@ impl App {
     }
 
     fn back(&mut self) {
-        if self.detail.take().is_none() {
+        if let Some(detail) = &mut self.manga_detail {
+            if detail.reader.take().is_none() {
+                self.manga_detail = None;
+            }
+        } else if self.detail.take().is_none() {
             self.navigate(Section::Home);
         }
         self.error = None;
@@ -326,6 +395,93 @@ impl App {
                 let (query, page) = (search.query.clone(), search.page);
                 self.browse(&ctx, query, page);
             }
+        } else if self.section == Section::Downloads {
+            self.player.downloads_page(ui, &self.client);
+        } else if self.section == Section::Manga {
+            if let Some(detail) = &mut self.manga_detail {
+                if ui.button(tr(ui, "‹   Retour", "‹   Back")).clicked() {
+                    self.manga_detail = None;
+                    return;
+                }
+                detail.chapter_list(ui, &self.client);
+            } else {
+                if matches!(
+                    self.prefs.interface,
+                    Interface::Studio(Design::Bookmarks | Design::Workshop)
+                ) {
+                    view::layouts::studio::marks(ui, &mut self.art);
+                }
+                if let Some(search) = &mut self.manga_search {
+                    search.result.poll(ui);
+                    if let Load::Ready(mangas) = &search.result {
+                        if mangas.is_empty() {
+                            ui.label(tr(ui, "Aucun manga trouvé.", "No manga found."));
+                        }
+                        let mut selected = None;
+                        if self.prefs.interface.custom() {
+                            selected = view::layouts::gallery(ui, &mut self.art, mangas);
+                        } else {
+                            let cols = ((ui.available_width() + 16.) / 186.).floor().max(1.);
+                            let w = ((ui.available_width() + 16.) / cols).floor() - 16.;
+                            ui.horizontal_wrapped(|ui| {
+                                ui.spacing_mut().item_spacing = vec2(16., 16.);
+                                for (i, manga) in mangas.iter().enumerate() {
+                                    let (rect, resp) = ui.allocate_exact_size(
+                                        vec2(w, w * 1.45 + 52.),
+                                        Sense::click(),
+                                    );
+                                    self.art.show(
+                                        ui,
+                                        manga.cover.as_ref(),
+                                        Rect::from_min_size(rect.min, vec2(w, w * 1.45)),
+                                        12,
+                                    );
+                                    let caption = Rect::from_min_size(
+                                        rect.left_bottom() - vec2(0., 44.),
+                                        vec2(w, 44.),
+                                    );
+                                    view::caption(
+                                        ui,
+                                        caption,
+                                        &manga.title,
+                                        view::bold(15.),
+                                        if resp.hovered() {
+                                            colors(ui).accent
+                                        } else {
+                                            colors(ui).ink
+                                        },
+                                        2,
+                                    );
+                                    let resp = resp
+                                        .on_hover_cursor(CursorIcon::PointingHand)
+                                        .on_hover_text(&manga.title);
+                                    if resp.clicked() {
+                                        selected = Some(i);
+                                    }
+                                }
+                            });
+                        }
+                        if let Some(i) = selected {
+                            let manga = mangas[i].clone();
+                            let id = manga.id.clone();
+                            self.manga_detail = Some(MangaDetail {
+                                manga,
+                                chapters: Load::start(&ctx, &self.client, move |_| {
+                                    anime_sama::manga::chapters(&id)
+                                }),
+                                reader: None,
+                            });
+                        }
+                    } else if view::status(ui, &search.result) {
+                        let query = search.query.clone();
+                        search.result = Load::start(&ctx, &self.client, move |_| {
+                            anime_sama::manga::search(&query, 1)
+                        });
+                    }
+                } else {
+                    self.browse_manga(&ctx, String::new());
+                }
+            }
         } else if self.section == Section::List {
             let saved = self
                 .watchlist
@@ -347,7 +503,47 @@ impl App {
                 }
             }
         } else {
+            // The new layouts use a single category bar including latest episodes.
+            if self.prefs.interface.custom() {
+                self.latest = false;
+            } else if self.section == Section::Home {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.latest, false, tr(ui, "À la une", "Featured"));
+                    ui.selectable_value(
+                        &mut self.latest,
+                        true,
+                        tr(ui, "Derniers épisodes", "Latest episodes"),
+                    );
+                });
+                ui.add_space(12.);
+            }
+            if self.section == Section::Home {
+                if let Interface::Studio(d) = self.prefs.interface
+                    && matches!(
+                        d,
+                        Design::Dashboard
+                            | Design::Travel
+                            | Design::Timer
+                            | Design::Mini
+                            | Design::Desktop
+                            | Design::Inbox
+                    )
+                {
+                    self.home.poll(ui);
+                    if let Some(t) = view::layouts::studio::home_tools(ui, &mut self.art, d) {
+                        self.select(&ctx, t);
+                    }
+                    if matches!(d, Design::Inbox | Design::Dashboard)
+                        && view::status(ui, &self.home)
+                    {
+                        self.home = Load::start(&ctx, &self.client, |c| c.home());
+                    }
+                    return;
+                }
+            }
             if self.section == Section::Home
+                && !self.latest
+                && self.prefs.interface.group() == 0
                 && let Some(t) = self.player.library.recent(ui, &mut self.art, true)
             {
                 self.select(&ctx, t);
@@ -356,7 +552,7 @@ impl App {
             }
             self.home.poll(ui);
             if let Load::Ready(home) = &self.home {
-                let selected = if self.section == Section::Latest {
+                let selected = if self.latest {
                     view::grid(ui, &mut self.art, &home.episodes)
                 } else {
                     view::discover(ui, &mut self.art, home, self.watchlist.as_ref().ok())
@@ -379,6 +575,10 @@ impl eframe::App for App {
 
     fn ui(&mut self, root: &mut Ui, _: &mut eframe::Frame) {
         let ctx = root.ctx().clone();
+        self.player.downloads.poll(&ctx);
+        if !self.player.active() {
+            self.player.downloads.drawer(&ctx);
+        }
         self.art.update(&ctx, self.player.active());
         if ctx.input_mut(|i| {
             i.consume_key(Modifiers::COMMAND, Key::Q) || i.consume_key(Modifiers::COMMAND, Key::W)
@@ -403,15 +603,57 @@ impl eframe::App for App {
             self.settings_page(root);
             return;
         }
-        if ctx.input(|i| i.key_pressed(Key::Escape)) && !ctx.egui_wants_keyboard_input() {
+        let modal = ctx.data_mut(|d| {
+            d.remove_temp::<bool>(Id::new("layout-modal"))
+                .unwrap_or_default()
+        });
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && !ctx.egui_wants_keyboard_input() && !modal {
             self.back();
         }
-        let wide = root.available_width() >= 1180. && self.prefs.interface == Interface::Magazine;
+        if let Some(detail) = &mut self.manga_detail
+            && let Some(reader) = &mut detail.reader
+            && let Load::Ready(chapters) = &detail.chapters
+        {
+            let i = reader.chapter_index();
+            if let Some(ch) = chapters.get(i)
+                && self
+                    .art
+                    .desk
+                    .prefs
+                    .chapter_ids
+                    .get(&format!("manga/{}", detail.manga.id))
+                    != Some(&ch.id)
+            {
+                self.art.desk.mark(&detail.manga, ch, i);
+                self.art.desk.save();
+            }
+            if reader.show(
+                root,
+                &mut self.art,
+                &self.client,
+                &detail.manga.title,
+                chapters,
+            ) {
+                detail.reader = None;
+            }
+            return;
+        }
+        self.sync_desk();
+        let mode = self.prefs.interface;
+        let wide = root.available_width() >= 1180.
+            && matches!(
+                mode,
+                Interface::Magazine | Interface::Gazette | Interface::Timeline
+            );
         let c = self.prefs.scheme.palette();
         let margin = (root.available_width() * 0.029).round().clamp(18., 54.) as i8;
-        if self.prefs.interface == Interface::Mosaic {
-            Panel::top("top-nav")
-                .resizable(false)
+        if mode == Interface::Mosaic || mode.horizontal() {
+            let nav = if mode.dock() {
+                Panel::bottom("bottom-nav")
+            } else {
+                Panel::top("top-nav")
+            };
+            nav.resizable(false)
                 .show_separator_line(false)
                 .frame(
                     Frame::NONE
@@ -420,8 +662,12 @@ impl eframe::App for App {
                 )
                 .show(root, |ui| self.topnav(ui));
         } else {
-            Panel::left("navigation")
-                .resizable(false)
+            let rail = if mode.right_rail() {
+                Panel::right("right-navigation")
+            } else {
+                Panel::left("navigation")
+            };
+            rail.resizable(false)
                 .exact_size(if wide { 200. } else { 78. })
                 .show_separator_line(false)
                 .frame(Frame::NONE.fill(c.surface))
@@ -444,6 +690,9 @@ impl eframe::App for App {
                     self.detail.as_ref().map(|d| &d.0.slug),
                     self.search.as_ref().map(|s| (&s.query, s.page)),
                     self.section,
+                    self.latest,
+                    self.manga_detail.as_ref().map(|d| &d.manga.id),
+                    self.manga_search.as_ref().map(|s| &s.query),
                 );
                 ScrollArea::vertical()
                     .id_salt(Id::new(scroll_id))
@@ -453,7 +702,11 @@ impl eframe::App for App {
                             .inner_margin(Margin::symmetric(margin, 2))
                             .show(ui, |ui| {
                                 ui.set_min_width(ui.available_width());
+                                if let Some(message) = &self.art.desk.error {
+                                    ui.label(message);
+                                }
                                 self.body(ui);
+                                self.desk_actions(ui);
                                 ui.add_space(28.);
                             });
                     });

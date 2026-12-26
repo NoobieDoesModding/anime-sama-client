@@ -108,8 +108,12 @@ Input controls(void) {
 static OSThread thread;
 static uint8_t stack[1024 * 1024] __attribute__((aligned(32)));
 
+static int (*request)(int, const char **);
+static int run_worker(int argc, void *argv) { return request(argc, argv); }
+
 bool worker_start(int (*fn)(int, const char **)) {
-    if (!OSCreateThread(&thread, fn, 0, NULL, stack + sizeof stack, sizeof stack, 16,
+    request = fn;
+    if (!OSCreateThread(&thread, run_worker, 0, NULL, stack + sizeof stack, sizeof stack, worker_background() ? 22 : 16,
                         OS_THREAD_ATTRIB_AFFINITY_CPU0))
         return false;
     OSResumeThread(&thread);
@@ -120,7 +124,6 @@ void worker_join(void) { OSJoinThread(&thread, NULL); }
 
 int main(void) {
     WHBProcInit();
-    VPADInit();
     KPADInit();
     WPADEnableURCC(true);
     if (!screen_init())
@@ -140,7 +143,6 @@ int main(void) {
     if (*storage)
         WHBUnmountSdCard();
     KPADShutdown();
-    VPADShutdown();
     WHBProcShutdown();
     return 0;
 }

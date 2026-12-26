@@ -6,16 +6,23 @@ use std::sync::LazyLock;
 use url::Url;
 
 mod catalogue;
+mod local;
 mod theme;
 #[cfg(target_os = "ios")]
 mod ui;
 
+static TRANSFERS: LazyLock<std::sync::Mutex<anime_sama::transfers::Mobile>> =
+    LazyLock::new(Default::default);
 static CLIENT: LazyLock<Client> = LazyLock::new(Client::default);
 
 #[derive(Clone)]
 enum Action {
     Home,
-    Latest,
+    Offline,
+    Transfer(u64, &'static str),
+    Download(Url, String, Option<usize>),
+    Manga,
+    MangaChapters(String),
     Panel(catalogue::Panel),
     Search(String, u32),
     Details(String, Option<Url>),
@@ -28,6 +35,9 @@ enum Action {
     Save(String, String),
     Glass,
     Appearance,
+    Site,
+    SaveSite,
+    ResetSite,
     Theme(u8),
     OpenUpdates,
     CheckUpdates,
@@ -44,13 +54,128 @@ enum Output {
     Video(Url, Box<Visit>),
 }
 
+fn offline_root() -> Result<std::path::PathBuf, Error> {
+    let home = std::env::var_os("HOME").ok_or(Error::Unavailable)?;
+    Ok(std::path::PathBuf::from(home).join("Library/Application Support/Downloads"))
+}
+
 fn fetch(action: Action) -> Result<Output, Error> {
     let page = match action {
         Action::Home => catalogue::home(CLIENT.home()?),
-        Action::Latest => Page(
-            "Épisodes".into(),
-            catalogue::titles(CLIENT.home()?.episodes),
-        ),
+        Action::Transfer(id, cmd) => {
+            TRANSFERS
+                .lock()
+                .map_err(|_| Error::Unavailable)?
+                .current(cmd, id);
+            return fetch(Action::Offline);
+        }
+        Action::Offline => {
+            let root = offline_root()?;
+            let items = anime_sama::offline::library(&root).map_err(|_| Error::Unavailable)?;
+            let mut rows = vec![];
+            {
+                let mut queue = TRANSFERS.lock().map_err(|_| Error::Unavailable)?;
+                if let Some((id, t, count)) = queue.current("", 0) {
+                    rows.push(Row(
+                        format!("{} · {:.0} %", t.name, t.fraction() * 100.),
+                        format!(
+                            "{count} en file · {:.2} Mio/s · ≈ {} s · Actualiser",
+                            t.speed(),
+                            t.eta()
+                        ),
+                        Action::Offline,
+                    ));
+                    let (label, cmd) = if t.paused() {
+                        ("Reprendre", "resume")
+                    } else {
+                        ("Pause", "pause")
+                    };
+                    rows.push(Row(label.into(), t.name.clone(), Action::Transfer(id, cmd)));
+                    rows.push(Row(
+                        "Annuler".into(),
+                        t.name.clone(),
+                        Action::Transfer(id, "cancel"),
+                    ));
+                } else if !queue.message.is_empty() {
+                    rows.push(Row(
+                        queue.message.clone(),
+                        "Actualiser".into(),
+                        Action::Offline,
+                    ));
+                }
+            }
+            for item in items {
+                let season = item.season().map_err(|_| Error::Slug)?;
+                let kind = item.path.split('/').nth(3).unwrap_or_default().to_owned();
+                rows.push(Row(
+                    format!("{} · Ép. {}", item.name, item.episode),
+                    format!("{kind} · {}", season.label),
+                    Action::Play(Box::new(Visit {
+                        name: item.name,
+                        episode: item.episode,
+                        index: item.index,
+                        kind,
+                        image: None,
+                        season: season.url().clone(),
+                        time: 0,
+                    })),
+                ));
+            }
+            if rows.is_empty() {
+                rows.push(Row(
+                    "Aucun téléchargement".into(),
+                    "Choisis une saison depuis sa fiche.".into(),
+                    Action::None,
+                ));
+            }
+            Page("Hors ligne".into(), rows)
+        }
+        Action::Download(url, name, index) => {
+            let season = Season::from_catalogue_url(url)?;
+            TRANSFERS
+                .lock()
+                .map_err(|_| Error::Unavailable)?
+                .enqueue(&CLIENT, offline_root()?, season, name, index)
+                .map_err(|_| Error::Unavailable)?;
+            return fetch(Action::Offline);
+        }
+        Action::Manga => {
+            let mangas = anime_sama::manga::search("", 1)?;
+            let rows = mangas
+                .into_iter()
+                .map(|manga| {
+                    Row(
+                        manga.title,
+                        "Voir les chapitres MangaDex".into(),
+                        Action::MangaChapters(manga.id),
+                    )
+                })
+                .collect();
+            Page("Mangas".into(), rows)
+        }
+        Action::MangaChapters(manga) => {
+            let chapters = anime_sama::manga::chapters(&manga)?;
+            let rows = chapters
+                .into_iter()
+                .take(100)
+                .map(|chapter| {
+                    let number = if chapter.number == "?" {
+                        "Chapitre".into()
+                    } else {
+                        format!("Chapitre {}", chapter.number)
+                    };
+                    Row(
+                        number,
+                        chapter.language,
+                        Action::Chapter(
+                            Url::parse(&format!("https://mangadex.org/chapter/{}", chapter.id))
+                                .unwrap(),
+                        ),
+                    )
+                })
+                .collect();
+            Page("Mangas · Chapitres".into(), rows)
+        }
         Action::Search(query, page) => {
             let result = CLIENT.search(&query, page)?;
             let mut rows = catalogue::titles(result.titles);
@@ -109,6 +234,11 @@ fn fetch(action: Action) -> Result<Output, Error> {
                     )
                 })
                 .collect();
+            rows.push(Row(
+                "Télécharger la saison".into(),
+                kind.clone(),
+                Action::Download(url.clone(), name.clone(), None),
+            ));
             for (i, label) in eps.labels.iter().enumerate() {
                 let hosts = eps.hosts(i).map(Host::name).collect::<Vec<_>>();
                 let (hint, action) = if hosts.is_empty() {
@@ -128,10 +258,29 @@ fn fetch(action: Action) -> Result<Output, Error> {
                     )
                 };
                 rows.push(Row(format!("Épisode {label}"), hint, action));
+                if !hosts.is_empty() {
+                    rows.push(Row(
+                        format!("Télécharger l’épisode {label}"),
+                        String::new(),
+                        Action::Download(url.clone(), name.clone(), Some(i)),
+                    ));
+                }
             }
             Page(format!("Épisodes · {}", season.label), rows)
         }
         Action::Play(visit) => {
+            let cached = anime_sama::offline::Item {
+                name: visit.name.clone(),
+                path: visit.season.path().into(),
+                episode: visit.episode.clone(),
+                index: visit.index,
+            };
+            if let Ok(root) = offline_root()
+                && let Some(file) = cached.local(&root)
+            {
+                let url = local::start(file).map_err(|_| Error::Unavailable)?;
+                return Ok(Output::Video(url, visit));
+            }
             let eps = CLIENT.episodes(&Season::from_catalogue_url(visit.season.clone())?)?;
             let index = visit.locate(&eps.labels).ok_or(Error::Unavailable)?;
             for host in [Host::Uqload, Host::Vidmoly] {

@@ -1,0 +1,163 @@
+[x] Développer un gestionnaire de téléchargements qui tient compte du stockage disponible.
+    [x] Vérifier le stockage monté par la console et contrôler les écritures.
+    [x] Estimer la taille après le premier segment et contrôler l’espace avant écriture (sauf Xbox 360).
+    [x] Prévenir l’utilisateur si l’espace manque ou si la carte SD est retirée.
+
+[x] Ajouter un lecteur hors ligne pour les connexions instables ou indisponibles.
+    [x] Permettre de télécharger un épisode ou une saison entière depuis la fiche de la série.
+    [x] Réessayer les segments après une coupure brève et conserver les segments déjà reçus.
+    [x] Rendre les épisodes téléchargés accessibles dès le démarrage, même sans Internet.
+    [x] Proposer la copie locale sur ordinateur et Android et reprendre au segment correspondant sur console.
+    [ ] Vérifier sur chaque console le retrait de la carte, le manque d’espace et la reprise.
+    [ ] Xbox 360 : obtenir l’espace libre avant transfert. Les erreurs d’écriture sont déjà signalées.
+    [ ] Reprendre automatiquement après une longue coupure, même après redémarrage.
+          La reprise actuelle réutilise les segments terminés quand on relance le transfert.
+    [ ] Tester sur appareils Android et iOS. Sur iOS, la copie locale est lue en priorité.
+
+[x] Regrouper les épisodes récents dans l’accueil et utiliser l’onglet libéré pour Hors ligne.
+
+[ ] Consoles à ajouter
+    [x] Partager l’interface PlayStation, la lecture et les téléchargements. Tester l’interface sur PC.
+    [ ] PS3 modifiée — compiler avec ppu-gcc et PSL1GHT, lier les bibliothèques et tester sur console.
+    [ ] PS4 modifiée — intégrer les bibliothèques natives après vérification des en-têtes ps4sdk.
+    [ ] PS5 modifiée — intégrer un environnement applicatif après vérification des en-têtes C de PS5SDK.
+        [ ] Valider sur chaque console la manette, le réseau, le stockage, l’audio et la vidéo hors ligne.
+    [x] Nintendo Switch modifiée — port libnx compilé.
+        [ ] Valider le réseau, le stockage, l’audio et la vidéo sur console.
+    [ ] Nintendo Switch 2 modifiée — port distinct à réaliser.
+
+[ ] Optimisations 3DS et New 3DS
+    [x] Éviter la copie intermédiaire des images et les rafraîchissements inutiles de l’écran tactile.
+    [x] Réduire les retards de présentation lorsque le décodage prend du retard.
+    [ ] Mesurer les saccades et la synchronisation audio/vidéo sur les deux modèles.
+
+[ ] Interfaces PC — enrichir les layouts et améliorer la navigation
+
+    [x] Améliorer les 15 layouts existants
+
+        [x] Magazine
+            [x] Permettre de déplacer ou masquer les rubriques et de restaurer leur ordre d’origine.
+            [x] Remplacer la colonne des classiques par une rangée sur les fenêtres étroites sans perdre la sélection.
+        [x] Mosaïque
+            [x] Régler la taille des vignettes avec Ctrl + molette en gardant le titre pointé sous la souris.
+            [x] Réserver deux lignes aux titres longs et ajuster le dégradé derrière le texte sur les images claires.
+        [x] Liste compacte
+            [x] Ajouter des colonnes triables pour le titre, la langue et la progression.
+            [x] Proposer une densité sans miniatures et afficher la couverture au survol après un court délai.
+        [x] Cinéma
+            [x] Stabiliser la grande image quand le pointeur traverse plusieurs miniatures rapidement.
+            [x] Ajouter une bande de progression sous chaque miniature et un bouton de reprise sur la bannière.
+        [x] Bento
+            [x] Permettre d’épingler un favori dans la grande case et de le remplacer par glisser-déposer.
+            [x] Répartir les dernières cartes pour éviter les trous et conserver la taille des titres sur petit écran.
+        [x] Double vue
+            [x] Ajouter une séparation déplaçable et mémoriser la largeur de chaque volet.
+            [x] Verrouiller l’aperçu avec Espace pour parcourir la liste sans changer la fiche affichée.
+        [x] Planche manga
+            [x] Permettre de choisir le sens de lecture et adapter les flèches du clavier à ce choix.
+            [x] Agrandir la case sélectionnée dans la planche et la refermer avec Échap sans déplacer la page.
+        [x] Vinyles
+            [x] Faire sortir le disque de sa pochette au survol et l’arrêter dès que la carte quitte l’écran.
+            [x] Retourner la pochette au clic sur le disque pour afficher les saisons et les langues disponibles.
+        [x] Chronologie
+            [x] Regrouper les sorties datées par jour et placer les entrées sans date dans un groupe distinct.
+            [x] Ajouter un repère « Dernière visite » et un raccourci vers le premier épisode non vu.
+        [x] Affiches
+            [x] Préserver les visages sur les images horizontales avec un cadrage manuel mémorisé par titre.
+            [x] Ajouter au dos de l’affiche le résumé, les genres et une commande pour ajouter la série à Ma liste.
+        [x] Billetterie
+            [x] Utiliser le talon pour reprendre un épisode et garder le reste du billet pour ouvrir la fiche.
+            [x] Distinguer les billets vus, en cours et téléchargés par des tampons lisibles en niveaux de gris.
+        [x] Cascade
+            [x] Adapter la hauteur des cartes aux proportions réelles des couvertures sans faire sauter la lecture.
+            [x] Déplacer la sélection au clavier vers la carte visuellement la plus proche dans chaque direction.
+        [x] Gazette
+            [x] Ajouter un sommaire cliquable pour atteindre directement les rubriques de la page.
+            [x] Rééquilibrer la dernière colonne quand il reste moins de quatre titres et agrandir la une si elle est seule.
+        [x] Pellicule
+            [x] Ajouter des flèches en bout de rangée et aligner la première image visible après défilement.
+            [x] Retrouver la position horizontale de chaque rangée au retour d’une fiche.
+        [x] Terminal
+            [x] Filtrer au fil de la frappe avec des critères combinables comme « vf », « hors ligne » et « non vu ».
+            [x] Ajouter une aide avec ? et des raccourcis pour ouvrir, mettre en favori et revenir aux résultats.
+
+
+    [x] Intégrer les 48 nouveaux modes aux 15 dispositions d’origine et aux 35 palettes PC.
+        Voir LAYOUTS.md pour les commandes. Les cases ouvertes ci-dessous indiquent les finitions
+        et les essais restants, même quand le mode est déjà sélectionnable.
+
+    [x] Explorer 48 nouveaux layouts PC
+
+        [x] Salon et grand écran
+            [x] Carrousel 3D — centrer une jaquette de face et incliner les voisines que l’on fait défiler à la manette.
+            [x] Zapping — attribuer chaque rubrique à une chaîne et passer de l’une à l’autre avec les gâchettes.
+            [x] Guide TV — aligner les séries par ligne et les créneaux de diffusion connus par colonne.
+            [x] Canapé — proposer six grandes commandes lisibles à distance et un focus très visible sur la sélection.
+            [x] Entracte — composer une soirée en ajoutant des épisodes à une file qui affiche la durée cumulée connue.
+            [x] Mur vidéo — afficher plusieurs grandes cases et étendre la sélection sur les cases voisines au clavier.
+            [x] Projection — estomper les commandes après quelques secondes et les réafficher à la première interaction.
+            [x] Séance surprise — présenter trois choix face cachée à révéler parmi les séries compatibles avec les filtres.
+
+        [x] Collection et organisation
+            [x] Bibliothèque — parcourir des tranches de livres et tirer un volume pour découvrir sa couverture.
+            [x] Classeur — ranger les favoris dans des intercalaires personnalisés et déplacer les fiches à la souris.
+            [x] Kanban — déplacer les séries entre « À voir », « En cours », « En pause » et « Terminé ».
+            [x] Album de cartes — remplir des pages par genre et laisser des emplacements libres pour les futures découvertes.
+            [x] Vitrine — exposer ses coups de cœur sur trois étagères dont on règle la hauteur et l’ordre.
+            [x] Piles — empiler les saisons d’une même série et les déployer en éventail pour choisir un épisode.
+            [x] Coffrets — ouvrir une boîte par série avec un disque par saison et un livret pour le synopsis.
+            [x] Bureau — disposer librement des fenêtres de favoris, de recherche et d’historique sur un espace mémorisé.
+
+        [x] Exploration visuelle
+            [x] Constellations — relier les titres qui partagent des genres et recentrer la carte sur le titre choisi.
+            [x] Métro — dédier une ligne à chaque genre et utiliser les séries communes comme correspondances.
+            [x] Orbite — entourer le titre central de deux anneaux pour les saisons et les suggestions.
+            [x] Archipel — regrouper les séries par thème sur des îles que l’on explore en zoomant.
+            [x] Nid d’abeille — naviguer entre des cellules hexagonales avec un résumé dans la cellule active.
+            [x] Nuancier — classer les couvertures par couleur dominante et explorer une teinte avec un curseur.
+            [x] Panorama — faire défiler un paysage continu où chaque arrêt ouvre une collection.
+            [x] Labyrinthe — partir d’une série, choisir un genre à chaque embranchement et revenir sur ses pas via un fil d’Ariane.
+
+        [x] Manga et illustration
+            [x] Double page — afficher deux fiches côte à côte et tourner les pages par paire.
+            [x] Rouleau — dérouler verticalement une suite d’illustrations reliées par de courts résumés.
+            [x] Atelier — juxtaposer croquis de couverture, annotations personnelles et marque-pages déplaçables.
+            [x] Estampes — disposer les titres sur des bandes verticales qui s’élargissent au passage du pointeur.
+            [x] Accordéon — déplier une série entre deux rangées pour révéler les chapitres sans quitter le catalogue.
+            [x] Marque-pages — ouvrir directement les lectures en cours depuis les onglets colorés sur le bord de l’écran.
+            [x] Table lumineuse — superposer les couvertures de plusieurs éditions et les comparer avec un séparateur mobile.
+            [x] Roman illustré — faire défiler les fiches une à une avec une illustration pleine largeur et un panneau de texte rétractable.
+
+        [x] Ambiances rétro et ludiques
+            [x] Borne d’arcade — sélectionner une série dans une grille de portraits et afficher ses informations sur un écran latéral.
+            [x] Vidéoclub — fouiller des bacs de VHS par genre et retourner une cassette pour lire son résumé.
+            [x] Jukebox — saisir le code court d’une série sur un pavé numérique pour l’ajouter à la file.
+            [x] Télétexte — accéder aux rubriques par numéros de page et garder les raccourcis affichés en bas.
+            [x] Console portable — afficher l’illustration sur un écran supérieur et les choix sur un second panneau.
+            [x] Cartouches — glisser une cartouche dans un lecteur pour ouvrir la série ou la sélectionner avec Entrée.
+            [x] Photomaton — composer une bande de quatre suggestions et renouveler uniquement les cases non épinglées.
+            [x] Flipper — placer les collections sur un plateau et utiliser les touches gauche et droite pour en parcourir les groupes.
+
+        [x] Suivi et usages quotidiens
+            [x] Tableau de bord — choisir et redimensionner des widgets pour la reprise, les sorties et les téléchargements.
+            [x] Agenda — planifier des séances en déposant les épisodes sur les jours de la semaine.
+            [x] Boîte de réception — regrouper les nouveautés des séries suivies et archiver les notifications déjà consultées.
+            [x] Comparateur — aligner deux à quatre fiches par genre, langues, saisons et disponibilité hors ligne.
+            [x] Explorateur — ouvrir une arborescence série, saison, langue et épisode avec un volet de détails.
+            [x] Voyage — regrouper les vidéos disponibles hors ligne par durée et afficher l’espace restant sur le disque.
+            [x] Minuteur — indiquer le temps disponible et composer une sélection adaptée à partir des durées connues.
+            [x] Fenêtre miniature — épingler une petite fenêtre de reprise au-dessus du bureau avec les trois dernières lectures.
+
+
+    [ ] Vérifications communes à chaque nouveau layout
+        [x] Ajouter un aperçu dans les paramètres, une palette suggérée et des libellés français et anglais.
+        [x] Vérifier les listes vides, les titres longs, les images manquantes et les pages avec un seul résultat.
+        [ ] Tester la souris, le clavier et la manette, avec un repère de sélection visible et un retour à la bonne position.
+        [x] Respecter le réglage des animations et proposer une présentation fixe pour les effets de profondeur.
+        [ ] Tester le format minimal de 670 × 480, le plein écran, les écrans ultralarges et un zoom de 150 %.
+        [ ] Mesurer la fluidité sur 1 000 titres et vérifier que les couvertures hors écran ne saturent pas le cache.
+        [ ] Vérifier que le changement de layout conserve la palette, la recherche, les favoris et la progression.
+
+        [x] Vérifier en rendu automatisé les 48 nouveaux modes avec 1, 17 et 1 000 titres fictifs.
+        [x] Vérifier la sérialisation des 63 dispositions sans changement de palette.
+        [ ] Valider sur matériel réel les gestes de manette XInput et la fenêtre épinglée sur plusieurs moniteurs.

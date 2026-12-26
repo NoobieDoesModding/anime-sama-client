@@ -19,6 +19,8 @@ import java.util.concurrent.Executors;
 /** Network and image decoding run off the UI thread, including on Android 6. */
 final class Api {
     static { System.loadLibrary("anime_sama_android"); }
+    static native long spring(float value, float velocity, float target, float dt);
+    static native String setSite(String input);
     static native long beginSkip(int mal, int number, boolean intro, boolean outro);
     static native long skipTarget(long session, long positionMs, long durationMs);
     static native void endSkip(long session);

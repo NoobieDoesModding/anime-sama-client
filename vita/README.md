@@ -4,6 +4,12 @@ Le fichier **Anime-Sama.vpk** contient l’application native, les certificats H
 
 ![Accueil dans Vita3K](../assets/vita-preview.png)
 
+## Lecture hors ligne
+
+Les épisodes récents se trouvent dans **Découvrir**. Choisissez une série, une saison, une langue puis un épisode. Sélectionnez **Télécharger cet épisode** ou **Télécharger la saison**. Le bouton de retour interrompt le transfert. Relancez la même demande pour reprendre les segments terminés. La taille estimée varie selon le débit vidéo.
+
+L’onglet **Hors ligne** ouvre les copies locales sans interroger le catalogue. Si le chargement de l’accueil est bloqué, revenez au menu puis choisissez cet onglet. En cas de coupure pendant la lecture, confirmez la reprise sur la copie locale au début du segment correspondant. Le dossier de téléchargement se trouve à côté du fichier des favoris.
+
 ## Installer depuis un téléphone
 
 Cette édition nécessite une PS Vita configurée pour les applications homebrew et équipée de VitaShell. Si votre console est encore d’origine, consultez le [guide PS Vita](https://vita.hacks.guide/fr_FR/) avant de transférer le fichier.

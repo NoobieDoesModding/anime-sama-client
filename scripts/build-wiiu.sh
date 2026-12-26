@@ -43,7 +43,7 @@ powerpc-eabi-gcc -std=gnu11 -O3 -Wall -Wextra -Werror -mcpu=750 -meabi -mhard-fl
     -ljansson -lwebpdecoder -lfaad -lwut -lm -o target/wiiu/Anime-Sama.elf
 elf2rpl target/wiiu/Anime-Sama.elf dist/Anime-Sama.rpx
 wuhbtool dist/Anime-Sama.rpx dist/Anime-Sama.wuhb --name="Anime-Sama" \
-    --short-name="Anime-Sama" --author="Anime-Sama Client" --icon=target/wiiu/icon.png
+    --short-name="Anime-Sama" --author="Anime-Sama Client" --icon=assets/icons/wiiu-icon.png
 package=$(mktemp -d target/wiiu/package.XXXXXX)
 trap 'rm -rf "$package"' EXIT
 mkdir -p "$package/wiiu/apps" "$package/source/"{scripts,wiiu/tests,assets/bebas}
@@ -51,8 +51,11 @@ cp dist/Anime-Sama.wuhb "$package/wiiu/apps/"
 cp dist/Anime-Sama.rpx wiiu/README.md wiiu/FAAD2-GPL-2.0.txt "$package/"
 cp wiiu/*.[ch] wiiu/font.py wiiu/packages.sha256 wiiu/README.md wiiu/FAAD2-GPL-2.0.txt "$package/source/wiiu/"
 cp wiiu/tests/*.c "$package/source/wiiu/tests/"
-cp scripts/build-wiiu.sh "$package/source/scripts/"
+cp wiiu/MANGA.md wiiu/Kotatsu-GPL-3.0.txt "$package/"
+cp scripts/build-wiiu.sh scripts/kotatsu-mangadex.py "$package/source/scripts/"
 cp assets/{anime-sama-icon.png,Lato-Bold.ttf,OFL.txt} "$package/source/assets/"
+mkdir -p "$package/source/assets/icons"
+cp assets/icons/wiiu-icon.png "$package/source/assets/icons/"
 cp assets/bebas/{BebasNeue-Regular.ttf,OFL.txt} "$package/source/assets/bebas/"
 output="$PWD/dist/Anime-Sama-WiiU.zip"
 (cd "$package" && zip -qr bundle.zip wiiu Anime-Sama.rpx README.md FAAD2-GPL-2.0.txt source)

@@ -7,6 +7,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -27,6 +28,22 @@ public final class PlayerActivity extends Screen {
     private LinearLayout status, toolbar;
     private TextView resolution;
     private long position;
+    private String positionKey;
+    private final Runnable checkpoint=new Runnable(){
+        @Override public void run(){
+            saveProgress();
+            if(player!=null && player.isPlaying())video.postDelayed(this,10000);
+        }
+    };
+    private void saveProgress(){
+        if(player==null||!recorded||positionKey==null)return;
+        long ms=player.getCurrentPosition(),duration=player.getDuration();
+        android.content.SharedPreferences.Editor e=Profiles.progress(this).edit();
+        if(player.getPlaybackState()==Player.STATE_ENDED || (duration>0 && duration-ms<10000))
+            e.remove(positionKey);
+        else if(ms>0)e.putLong(positionKey,ms);
+        e.apply();
+    }
     private long skipSession;
     private boolean skipFinished, recorded;
     private final Runnable checkCredits = new Runnable() {
@@ -45,10 +62,17 @@ public final class PlayerActivity extends Screen {
     private boolean play = true;
     private int attempt;
     private java.util.ArrayList<String> attempts;
+    private String local;
     private final Runnable stalled = () -> failure("Le chargement prend trop de temps.");
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        local = getIntent().getStringExtra("local");
+        try{
+            org.json.JSONObject entry=new org.json.JSONObject(getIntent().getStringExtra("history"));
+            positionKey="video:"+android.net.Uri.parse(entry.getString("url")).getPath()+":"+entry.getString("episode");
+            position=Profiles.progress(this).getLong(positionKey,0);
+        }catch(org.json.JSONException ignored){}
         attempts = getIntent().getStringArrayListExtra("attempts");
         if (state != null) {
             position = state.getLong("position");
@@ -71,6 +95,8 @@ public final class PlayerActivity extends Screen {
         toolbar.addView(label, share(WRAP));
         resolution = text("", 14, GLOW, true);
         toolbar.addView(resolution);
+        if (local == null) toolbar.addView(iconButton(R.drawable.down, "Télécharger la vidéo",
+                v -> downloadVideo()), size(48, 48));
         root.addView(toolbar, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP));
         status = box(false);
         status.setGravity(Gravity.CENTER);
@@ -104,6 +130,7 @@ public final class PlayerActivity extends Screen {
         resolution.setText("");
         status.addView(text("Préparation de la vidéo…", 15, ON_HERO, true), size(WRAP, WRAP));
         video.setUseController(false);
+        if (local != null) { startVideo(local); return; }
         load(attempts.get(attempt), (data, error) -> {
             if (error != null) { failure(error); return; }
             org.json.JSONObject episode = data.optJSONObject("skip");
@@ -117,6 +144,7 @@ public final class PlayerActivity extends Screen {
     }
 
     private void startVideo(String url) {
+
         status.setVisibility(View.GONE);
         video.setUseController(true);
         DefaultLoadControl buffers = new DefaultLoadControl.Builder()
@@ -138,6 +166,9 @@ public final class PlayerActivity extends Screen {
                     recorded = true;
                     History.update(PlayerActivity.this, getIntent().getStringExtra("history"), null, null, null);
                 }
+                video.removeCallbacks(checkpoint);
+                if(playing) video.postDelayed(checkpoint,10000);
+                else saveProgress();
                 if (playing && skipSession != 0 && !skipFinished) video.post(checkCredits);
             }
             @Override public void onVideoSizeChanged(VideoSize size) {
@@ -153,14 +184,47 @@ public final class PlayerActivity extends Screen {
             }
         });
         MediaItem item = new MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build();
-        engine.setMediaSource(new HlsMediaSource.Factory(VideoNetwork.factory(this)).createMediaSource(item), position);
+        engine.setMediaSource(new HlsMediaSource.Factory(local == null ? VideoNetwork.factory(this) : new androidx.media3.datasource.FileDataSource.Factory()).createMediaSource(item), position);
         engine.setPlayWhenReady(play);
         engine.prepare();
     }
 
+    private void downloadVideo() {
+        try {
+            org.json.JSONObject item = new org.json.JSONObject(getIntent().getStringExtra("history"));
+            downloadEpisode(item.optString("url"), item.optString("name"), item.optInt("index"));
+        } catch (org.json.JSONException e) {
+            Toast.makeText(this, "Épisode inconnu.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void failure(String message) {
         release();
-        if (attempt + 1 < attempts.size()) {
+        if (local == null) {
+            load(Api.json("offline", "root", offlineRoot()), (data, error) -> {
+                org.json.JSONArray items = data == null ? null : data.optJSONArray("items");
+                try {
+                    org.json.JSONObject wanted = new org.json.JSONObject(getIntent().getStringExtra("history"));
+                    for (int i = 0; items != null && i < items.length(); i++) {
+                        org.json.JSONObject item = items.getJSONObject(i);
+                        if (item.optString("url").equals(wanted.optString("url"))
+                                && item.optInt("index") == wanted.optInt("index")) {
+                            String path = item.optString("file");
+                            new android.app.AlertDialog.Builder(this).setMessage("Continuer hors ligne à la même position ?")
+                                .setPositiveButton("Oui", (d, w) -> { local = path; resolve(); })
+                                .setNegativeButton("Non", (d, w) -> retryOnline(message))
+                                .setOnCancelListener(d -> retryOnline(message)).show();
+                            return;
+                        }
+                    }
+                } catch (org.json.JSONException ignored) { }
+                retryOnline(message);
+            });
+        } else retryOnline(message);
+    }
+
+    private void retryOnline(String message) {
+        if (local == null && attempt + 1 < attempts.size()) {
             attempt++;
             resolve();
             return;
@@ -185,6 +249,8 @@ public final class PlayerActivity extends Screen {
         video.removeCallbacks(checkCredits);
         video.removeCallbacks(stalled);
         if (player == null) return;
+        video.removeCallbacks(checkpoint);
+        saveProgress();
         position = Math.max(0, player.getCurrentPosition());
         play = player.getPlayWhenReady();
         ExoPlayer previous = player;

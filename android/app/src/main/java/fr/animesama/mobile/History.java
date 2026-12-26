@@ -36,7 +36,7 @@ final class History {
 
     static void update(Screen screen, String play, Uri source, Uri destination, Library.Result result) {
         DISK.execute(() -> {
-            AtomicFile file = new AtomicFile(new File(screen.getFilesDir(), "history.json"));
+            AtomicFile file = new AtomicFile(new File(screen.getFilesDir(), Profiles.file(screen,"history.json")));
             try {
                 String current;
                 try { current = read(file.openRead()); }

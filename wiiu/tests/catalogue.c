@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
+#define TEST_SITE "https://new-site.example"
 
 // Serve the same small catalogue and episode entirely in memory.
 static const char *media;
@@ -9,17 +10,17 @@ bool interrupted(void) { return false; }
 bool download(const char *url, const char *referer, size_t limit, Buffer *out) {
     (void)referer;
     const char *body = NULL;
-    if (!strcmp(url, SITE "/catalogue/?search=TEST+SHOW&page=1"))
+    if (!strcmp(url, TEST_SITE "/catalogue/?search=TEST+SHOW&page=1"))
         body = "<div id=\"list_catalog\"><div class=\"as-carte item\" data-nom=\"A &amp; B\" "
                "data-url=\"/catalogue/test/\"></div></div><div id=\"list_pagination\">"
                "<a rel=\"next\"></a></div>";
-    else if (!strcmp(url, SITE "/catalogue/test/"))
+    else if (!strcmp(url, TEST_SITE "/catalogue/test/"))
         body = "/*\npanneauAnime('Hidden','s2/vf')\n*/\npanneauAnime('Season 1','s1/vostfr/')\n";
-    else if (!strcmp(url, SITE "/catalogue/test/s1/vostfr/"))
+    else if (!strcmp(url, TEST_SITE "/catalogue/test/s1/vostfr/"))
         body = "<a href=\"../vf\" class=\"ct-langue\">VF</a>\n"
                "var eps1 = [null,\"lien:42\"]; var epsMeta = {\"42\":[\"vidmoly.to\"]};"
                "var epsJeton = \"abc\";";
-    else if (!strcmp(url, SITE "/api/lien.php?j=abc&l=42"))
+    else if (!strcmp(url, TEST_SITE "/api/lien.php?j=abc&l=42"))
         body = "{\"u\":\"https://vidmoly.to/embed\"}";
     else if (!strcmp(url, "https://vidmoly.to/embed"))
         body = "sources: [{file: \"https://test.vmptp.online/a/master.m3u8\"}]";
@@ -42,6 +43,15 @@ static Row select_row(Row source, int count, int index) {
 }
 
 int main(void) {
+    assert(valid_domain("new-site.example"));
+    assert(!valid_domain("a.example/home"));
+    assert(!valid_domain("a..example"));
+    assert(!valid_domain("a.example:8080"));
+    assert(!valid_domain("-a.example"));
+    assert(!valid_domain("127.0.0.1"));
+    strcpy(site_root, TEST_SITE);
+    assert(site_image(TEST_SITE "/img/a.webp"));
+    assert(!site_image(TEST_SITE ".invalid/img/a.webp"));
     assert(!valid_path("../test", 2));
     assert(!valid_path("https://external.invalid", 3));
     assert(!valid_path("a/./b", 3));

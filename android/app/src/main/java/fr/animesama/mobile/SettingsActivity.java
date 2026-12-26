@@ -40,6 +40,24 @@ public final class SettingsActivity extends Screen {
         gallery(settings);
         space(settings, 24);
 
+        settings.addView(text("Site Anime-Sama", 20, INK, true));
+        EditText address = new EditText(this);
+        address.setTextColor(INK);
+        address.setSingleLine(true);
+        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setText(siteUrl);
+        address.setSelectAllOnFocus(true);
+        settings.addView(address, size(MATCH, WRAP));
+        LinearLayout actions = box(true);
+        actions.addView(button("Enregistrer", ACCENT, ON_ACCENT,
+                v -> saveSite(address, address.getText().toString())), share(48));
+        space(actions, 8);
+        actions.addView(button("Rétablir", PANEL, INK,
+                v -> saveSite(address, DEFAULT_SITE)), share(48));
+        settings.addView(actions, size(MATCH, WRAP));
+        space(settings, 24);
+
         settings.addView(text("Lecture", 20, INK, true));
         space(settings, 10);
         LinearLayout credits = box(false);
@@ -74,6 +92,19 @@ public final class SettingsActivity extends Screen {
         pad(updateStatus, 2, 10);
         settings.addView(updateStatus, size(MATCH, WRAP));
         content(root);
+    }
+
+    private void saveSite(EditText address, String value) {
+        String url = Api.setSite(value);
+        if (url == null) {
+            address.setError("Saisis un domaine HTTPS sans chemin.");
+            return;
+        }
+        siteUrl = url;
+        getSharedPreferences("settings", 0).edit().putString("site", url).apply();
+        address.setError(null);
+        address.setText(url);
+        Toast.makeText(this, "Site enregistré", Toast.LENGTH_SHORT).show();
     }
 
     private void addSkipOption(LinearLayout parent, String title, String key) {

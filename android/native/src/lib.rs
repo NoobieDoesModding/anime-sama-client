@@ -15,6 +15,22 @@ use std::sync::{LazyLock, Mutex};
 static OFFER: Mutex<Option<Release>> = Mutex::new(None);
 use url::Url;
 
+static TRANSFERS: LazyLock<Mutex<anime_sama::transfers::Mobile>> = LazyLock::new(Default::default);
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_spring(
+    _: JNIEnv,
+    _: JClass,
+    value: f32,
+    velocity: f32,
+    target: f32,
+    dt: f32,
+) -> i64 {
+    let mut spring = anime_sama::animation::Spring { value, velocity };
+    spring.step(target, dt);
+    ((spring.value.to_bits() as i64) << 32) | (spring.velocity.to_bits() as i64)
+}
+
 static CLIENT: LazyLock<Client> = LazyLock::new(Client::default);
 
 #[derive(Deserialize)]
@@ -26,6 +42,19 @@ enum Request {
         play: Option<Played>,
     },
     Updates,
+    Transfer {
+        command: String,
+        id: u64,
+    },
+    Download {
+        root: String,
+        url: Url,
+        name: String,
+        index: Option<usize>,
+    },
+    Offline {
+        root: String,
+    },
     Home,
     Search {
         query: String,
@@ -46,6 +75,19 @@ enum Request {
     },
     Artwork {
         url: Url,
+    },
+    #[serde(rename = "manga_search")]
+    MangaSearch {
+        query: String,
+        page: u32,
+    },
+    #[serde(rename = "manga_chapters")]
+    MangaChapters {
+        manga: String,
+    },
+    #[serde(rename = "manga_pages")]
+    MangaPages {
+        chapter: String,
     },
 }
 
@@ -115,6 +157,43 @@ fn run(req: Request) -> Result<Vec<u8>, Error> {
             import,
             play,
         } => history(current, import, play)?,
+        Request::Download {
+            root,
+            url,
+            name,
+            index,
+        } => {
+            let season = Season::from_catalogue_url(url)?;
+            let mut queue = TRANSFERS.lock().map_err(|_| Error::Unavailable)?;
+            queue
+                .enqueue(&CLIENT, root.into(), season, name, index)
+                .map_err(|_| Error::Unavailable)?;
+            json!({"queued":true})
+        }
+        Request::Transfer { command, id } => {
+            let mut queue = TRANSFERS.lock().map_err(|_| Error::Unavailable)?;
+            if let Some((key, t, count)) = queue.current(&command, id) {
+                json!({"id":key,"name":t.name,"path":t.path,"index":t.episode(),"count":count,
+                    "paused":t.paused(),"progress":t.fraction(),"part":t.episode_fraction(),"speed":t.speed(),"eta":t.eta()})
+            } else {
+                json!({"message":queue.message})
+            }
+        }
+        Request::Offline { root } => {
+            let dir = std::path::Path::new(&root);
+            match anime_sama::offline::library(dir) {
+                Ok(items) => {
+                    let entries: Vec<_> = items.iter().filter_map(|item| {
+                        let path = item.local(dir)?;
+                        let file = Url::from_file_path(path).ok()?;
+                        Some(json!({"name":item.name, "episode":item.episode, "index":item.index,
+                            "url":item.season().ok()?.url(), "file":file, "kind":item.path.split('/').nth(3)}))
+                    }).collect();
+                    json!({"items":entries})
+                }
+                Err(e) => json!({"message":e.to_string()}),
+            }
+        }
         Request::Updates => {
             use anime_sama::updates::{Edition, check};
             match check(Edition::Android) {
@@ -177,6 +256,15 @@ fn run(req: Request) -> Result<Vec<u8>, Error> {
             json!({"url":stream, "skip":skip})
         }
         Request::Artwork { url } => return CLIENT.artwork(&url),
+        Request::MangaSearch { query, page } => {
+            json!({"titles": anime_sama::manga::search(&query, page)?})
+        }
+        Request::MangaChapters { manga } => {
+            json!({"chapters": anime_sama::manga::chapters(&manga)?})
+        }
+        Request::MangaPages { chapter } => {
+            json!({"pages": anime_sama::manga::pages(&chapter)?})
+        }
     };
     Ok(result.to_string().into_bytes())
 }
@@ -189,6 +277,24 @@ fn request(input: &str) -> Result<Vec<u8>, &'static str> {
         Error::Unavailable => "Vidéo indisponible. Essaie une autre source ou une autre langue.",
         _ => "Adresse ou page invalide.",
     })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fr_animesama_mobile_Api_setSite(
+    mut env: JNIEnv,
+    _class: JClass,
+    input: JString,
+) -> jni::sys::jstring {
+    let Ok(value) = env.get_string(&input) else {
+        return std::ptr::null_mut();
+    };
+    let value: String = value.into();
+    let Some(url) = anime_sama::set_site(&value) else {
+        return std::ptr::null_mut();
+    };
+    env.new_string(url.as_str())
+        .map(|s| s.into_raw())
+        .unwrap_or_default()
 }
 
 #[unsafe(no_mangle)]

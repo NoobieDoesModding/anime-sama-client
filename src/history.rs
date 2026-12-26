@@ -1,6 +1,6 @@
 //! Anime-Sama v1 backups contain parallel JSON arrays encoded as strings.
 //! Only catalogue coordinates are retained. Playback URLs are short-lived.
-use crate::{SITE, Season, Title, is_artwork};
+use crate::{Season, Title, is_artwork, site};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::{collections::HashSet, io, time::SystemTime};
@@ -168,8 +168,7 @@ pub fn parse(bytes: &[u8]) -> io::Result<Vec<Visit>> {
     }
     let mut visits = Vec::new();
     for (i, path) in paths.iter().enumerate().rev() {
-        let url = Url::parse(SITE)
-            .unwrap()
+        let url = site()
             .join(path)
             .map_err(|_| invalid())?;
         let season = Season::from_catalogue_url(url.clone()).map_err(|_| invalid())?;

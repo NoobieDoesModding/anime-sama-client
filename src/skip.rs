@@ -320,7 +320,7 @@ mod tests {
             ),
         );
         let lookup = |season: &str, first: &str, label: &str| {
-            let url = format!("{}catalogue/test-skip/{season}/vf/", crate::SITE)
+            let url = format!("{}catalogue/test-skip/{season}/vf/", crate::DEFAULT_SITE)
                 .parse()
                 .unwrap();
             Episode::from_labels(

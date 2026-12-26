@@ -77,7 +77,7 @@ public final class DetailActivity extends Screen {
         actions.addView(save, share(WRAP));
         space(actions, 8);
         site = button("Anime-Sama", SURFACE, INK, v -> openSite(url != null ? url :
-                "https://anime-sama.tv/catalogue/" + slug + "/"));
+                siteUrl + "catalogue/" + slug + "/"));
         site.setCompoundDrawables(null, null, icon(R.drawable.link, INK, 17), null);
         actions.addView(site, size(WRAP, WRAP));
         article.addView(actions);
@@ -103,6 +103,12 @@ public final class DetailActivity extends Screen {
                     if (slug.equals(items.optJSONObject(i).optString("slug"))) saved = true;
                 save.setText(saved ? "Retirer de ma liste" : "+  Ma liste");
                 save.setOnClickListener(v -> watch(true));
+                if (toggle && saved) {
+                    save.setScaleX(.91f);
+                    save.setScaleY(.91f);
+                    save.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                }
             }
             save.setEnabled(true);
         });
@@ -218,7 +224,14 @@ public final class DetailActivity extends Screen {
         });
     }
 
+    private String previousTrack;
     private void drawControls() {
+        if (!url.equals(previousTrack)) {
+            previousTrack=url;
+            controls.setTranslationX(dp(20));
+            controls.animate().translationX(0).setDuration(230)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
         controls.removeAllViews();
         LinearLayout first = box(true);
         first.addView(seasonPicker(), share(WRAP));
@@ -287,6 +300,54 @@ public final class DetailActivity extends Screen {
         });
         play.setCompoundDrawables(icon(R.drawable.play, ON_ACCENT, 22), null, null, null);
         controls.addView(play, size(MATCH, WRAP));
+        space(controls, 10);
+        LinearLayout downloads = box(true);
+        TextView download=button("↓ Épisode", PANEL, ACCENT,
+                v -> downloadEpisode(url, title.optString("name"), episode));
+        downloads.addView(download, share(48));
+        final int index=episode;
+        final String track=url;
+        final String path=android.net.Uri.parse(track).getEncodedPath();
+        download.post(new Runnable() {
+            long last=-1;
+            @Override public void run() {
+                if (!download.isAttachedToWindow() || !track.equals(url) || index!=episode) return;
+                JSONObject job=DownloadService.state;
+                if (job.has("id") && job.optInt("index",-1)==index && job.optString("path").equals(path)) {
+                    download.setText(String.format("↓ %.0f %%",100*job.optDouble("part")));
+                    download.setEnabled(false);
+                    last=job.optLong("id");
+                } else if (last!=0) {
+                    last=0;
+                    download.setText("↓ Épisode");
+                    download.setEnabled(true);
+                    Api.load(Api.json("offline","root",offlineRoot()),(data,error)->{
+                        if (gone() || !download.isAttachedToWindow() || error!=null) return;
+                        JSONArray items=data.optJSONArray("items");
+                        for (int i=0;items!=null && i<items.length();i++) {
+                            JSONObject item=items.optJSONObject(i);
+                            if (track.equals(item.optString("url")) && item.optInt("index")==index) {
+                                download.setText("✓ Hors ligne");
+                                download.setTextColor(0xff29bd7a);
+                                download.setEnabled(false);
+                                download.setScaleX(.87f);
+                                download.setScaleY(.87f);
+                                download.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                                    .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
+                                download.removeCallbacks(this);
+                                return;
+                            }
+                        }
+                    });
+                }
+                download.postDelayed(this,550);
+            }
+        });
+        space(downloads, 8);
+        downloads.addView(button("↓ Saison", PANEL, ACCENT,
+                v -> downloadEpisode(url, title.optString("name"), null)), share(48));
+        controls.addView(downloads);
+        transferPanel(controls);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {

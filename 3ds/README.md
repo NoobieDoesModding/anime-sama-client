@@ -1,8 +1,16 @@
 # Anime-Sama pour Nintendo 3DS
 
+Dans **Ma liste → Apparence**, parcourez les 38 thèmes à la manette pour prévisualiser leurs couleurs. Validez pour enregistrer le choix ou revenez en arrière pour annuler.
+
 Cette version expérimentale se connecte au catalogue et aux hébergeurs en Wi-Fi. Une fois le fichier copié, aucun PC ni serveur local n’est nécessaire. Les fiches et la vidéo occupent l’écran du haut. Le clavier, les listes et les commandes de lecture sont sur l’écran tactile.
 
 ![Accueil sur les deux écrans dans Azahar](../assets/3ds-preview.png)
+
+## Lecture hors ligne
+
+Les épisodes récents se trouvent dans **Découvrir**. Choisissez une série, une saison, une langue puis un épisode. Sélectionnez **Télécharger cet épisode** ou **Télécharger la saison**. Le bouton de retour interrompt le transfert. Relancez la même demande pour reprendre les segments terminés. La taille estimée varie selon le débit vidéo.
+
+L’onglet **Hors ligne** ouvre les copies locales sans interroger le catalogue. Si le chargement de l’accueil est bloqué, revenez au menu puis choisissez cet onglet. En cas de coupure pendant la lecture, confirmez la reprise sur la copie locale au début du segment correspondant. Le dossier de téléchargement se trouve à côté du fichier des favoris.
 
 ## Lancement
 
@@ -10,7 +18,7 @@ Cette version expérimentale se connecte au catalogue et aux hébergeurs en Wi-F
 - **Sur une console déjà équipée du Homebrew Launcher**, extrayez le dossier `3ds` de `Anime-Sama-3DS.zip` à la racine de la carte SD. Vérifiez le chemin `/3ds/Anime-Sama/Anime-Sama.3dsx`. Ouvrez ensuite Anime-Sama depuis le Homebrew Launcher.
 - **Pour tester sans Internet**, revenez au menu avec B si l’accueil attend le réseau ou affiche une erreur. Appuyez sur SELECT pour lire une mire animée avec un son de 440 Hz. B arrête la mire.
 
-Le catalogue, les images et les épisodes nécessitent Internet. Les favoris sont stockés sur la carte SD dans `/3ds/Anime-Sama/list.bin`. Conservez ce fichier lors des mises à jour.
+Le catalogue et le téléchargement initial nécessitent Internet. Les vidéos locales sont enregistrées dans `/3ds/Anime-Sama/downloads/`. Les favoris sont stockés sur la carte SD dans `/3ds/Anime-Sama/list.bin`. Conservez ce fichier lors des mises à jour.
 
 ## Historique
 
@@ -23,7 +31,7 @@ Avant la première lecture, vous pouvez copier une sauvegarde JSON Anime-Sama v1
 | Bouton | Action |
 | --- | --- |
 | Croix ou pad circulaire | Parcourir les titres et les pages |
-| L / R | Changer d’onglet entre Découvrir, Catalogue, Épisodes et Ma liste |
+| L / R | Changer d’onglet entre Découvrir, Catalogue, Hors ligne et Ma liste |
 | A | Ouvrir une fiche, valider ou mettre en pause et reprendre |
 | B | Revenir en arrière ou arrêter la lecture |
 | X | Ouvrir le clavier ou lancer la recherche |

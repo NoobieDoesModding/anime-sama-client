@@ -21,6 +21,8 @@ pub(super) fn color(hex: &str) -> Id {
 pub(super) fn load() {
     unsafe {
         let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let saved: Id = msg_send![defaults,stringForKey:ns("site.v1")];
+        anime_sama::set_site(&text(saved));
         let value: isize = msg_send![defaults,integerForKey:ns(PREF)];
         apply(theme::preference(value));
     }

@@ -10,10 +10,12 @@ AVCodecContext *decoder_open(enum AVCodecID id, int max_pixels) {
         return NULL;
     ctx->thread_count = 1;
     ctx->max_pixels = max_pixels;
+#ifndef PS4
     if (id == AV_CODEC_ID_H264) {
         ctx->skip_loop_filter = AVDISCARD_ALL;
         ctx->flags2 |= AV_CODEC_FLAG2_FAST;
     }
+#endif
     if (avcodec_open2(ctx, codec, NULL) < 0)
         avcodec_free_context(&ctx);
     return ctx;
@@ -86,12 +88,19 @@ bool decode_audio(Segment *s, uint8_t *data, size_t len) {
         int channels = frame->ch_layout.nb_channels;
         unsigned rate = frame->sample_rate;
         if (rate < 8000 || rate > 96000 || channels < 1 || channels > 8 ||
-            frame->format != AV_SAMPLE_FMT_S32P)
+            (frame->format != AV_SAMPLE_FMT_S32P && frame->format != AV_SAMPLE_FMT_FLTP))
             break;
         for (int i = 0; i < frame->nb_samples; i++) {
             int sum = 0;
-            for (int c = 0; c < channels; c++)
-                sum += ((int32_t *)frame->data[c])[i] >> 16;
+            for (int c = 0; c < channels; c++) {
+                if (frame->format == AV_SAMPLE_FMT_S32P) {
+                    sum += ((int32_t *)frame->data[c])[i] >> 16;
+                } else {
+                    float sample = ((float *)frame->data[c])[i];
+                    if (sample == sample)
+                        sum += sample >= 1 ? 32767 : sample <= -1 ? -32768 : (int)(sample * 32768);
+                }
+            }
             phase += 48000;
             while (phase >= rate) {
                 if (s->samples >= 48000 * 31)

@@ -52,9 +52,11 @@ void draw(const App *app, const uint32_t *frame) {
         last_mode = app->mode;
         xsdk_log_write("Anime-Sama: screen %d", last_mode);
     }
-    if (app->mode != MENU && !frame)
+    if (app->mode != MENU && app->mode != BOOT && !frame)
         background();
     switch (app->mode) {
+    case READER: tv_reader(app); break;
+    case BOOT: boot(app->boot_ms, false); break;
     case MENU:
         menu(app, false);
         break;
@@ -66,7 +68,7 @@ void draw(const App *app, const uint32_t *frame) {
         break;
     default:
         header(app->page->source.title);
-        text(32, 287, 1216, 28, INK, app->mode == LOADING ? "Chargement..." : app->message, true);
+        text(32, 287, 1216, 28, INK, app->mode == LOADING ? loading_text(app) : app->message, true);
         box(415, 401, 450, 64, PURPLE);
         text(415, 416, 450, 24, INK, "B    Retour", true);
         text(60, 565, 1160, 23, SOFT, "START    Test vidéo hors ligne       BACK    Quitter", true);

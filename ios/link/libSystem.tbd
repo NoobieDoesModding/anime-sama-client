@@ -34,6 +34,7 @@ exports:
                _closedir,
                _connect,
                _dirfd,
+               _dispatch_after_f,
                _dispatch_async_f,
                _dispatch_release,
                _dispatch_semaphore_create,

@@ -16,7 +16,7 @@ if [[ -z "${PYTHON:-}" ]] && ! python3 -c 'import PIL' 2>/dev/null && command -v
 else
     py=("${PYTHON:-python3}")
 fi
-"${py[@]}" wiiu/font.py "$build/icon.png" >"$build/font.h"
+"${py[@]}" wiiu/font.py >"$build/font.h"
 install -m 644 "${XBOX360_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}" "$build/cacert.pem"
 ffmpeg -v error -y -f lavfi -i testsrc2=size=640x360:rate=24:duration=5 \
     -f lavfi -i sine=frequency=440:sample_rate=48000:duration=5 \
@@ -25,7 +25,7 @@ ffmpeg -v error -y -f lavfi -i testsrc2=size=640x360:rate=24:duration=5 \
 "${cc}gcc" -std=gnu17 -O2 -Wall -Wextra -Werror -fno-pic -mcpu=cell \
     -DDEMO_PATH='"target/xbox360/demo.ts"' -Iwiiu -I3ds -I"$build" -I"$libs/include" -I"$sdk/include" \
     -static -nostdlib -T "$sdk/src/xsdk.ld" xbox360/*.c 3ds/{codec,playback}.c \
-    wiiu/{client,catalogue,history,hls,media,network}.c -L"$libs/lib" -Wl,--start-group \
+    wiiu/{client,catalogue,history,hls,media,network,offline,manga}.c -L"$libs/lib" -Wl,--start-group \
     -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -ljansson -lavcodec -lavutil \
     "$sdk/build/libxsdk.a" -lc -lm -lgcc -Wl,--end-group -o "$build/client.elf"
 "${cc}objdump" -d "$build/client.elf" | python3 "$sdk/tools/xenia_scan.py"

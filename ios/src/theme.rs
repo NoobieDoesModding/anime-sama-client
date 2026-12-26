@@ -46,6 +46,7 @@ pub fn settings() -> Page {
         "Réglages".into(),
         vec![
             Row("Apparence".into(), String::new(), Action::Appearance),
+            Row("Site Anime-Sama".into(), anime_sama::site().to_string(), Action::Site),
             Row("Liquid Glass".into(), String::new(), Action::Glass),
             Row(
                 "Mises à jour".into(),

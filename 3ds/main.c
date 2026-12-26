@@ -15,7 +15,7 @@ static void run(void *unused) {
 }
 bool worker_start(int (*fn)(int, const char **)) {
     request = fn;
-    worker = threadCreate(run, NULL, 512 * 1024, 0x31, -2, false);
+    worker = threadCreate(run, NULL, 512 * 1024, worker_background() ? 0x34 : 0x31, -2, false);
     return worker != NULL;
 }
 bool worker_ready(void) { return R_SUCCEEDED(threadJoin(worker, 0)); }

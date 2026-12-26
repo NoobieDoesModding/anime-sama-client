@@ -42,6 +42,9 @@ pub struct Release {
 }
 
 fn version(tag: &str) -> Option<Version> {
+    if tag == "Release-3" {
+        return Some(Version::new(1, 3, 0));
+    }
     // Historical Beta-N tags belong to the initial 0.2.0 beta line.
     if let Some(n) = tag.to_ascii_lowercase().strip_prefix("beta-") {
         return Version::parse(&format!("0.2.0-beta.{}", n.parse::<u32>().ok()?)).ok();
@@ -246,6 +249,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+        assert_eq!(version("Release-3"), version("v1.3.0"));
         assert!(version("v0.2.0").unwrap() > version("Beta-10").unwrap());
     }
     #[test]

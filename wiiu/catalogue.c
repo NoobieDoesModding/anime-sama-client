@@ -5,6 +5,38 @@
 #include <string.h>
 #include <jansson.h>
 
+char site_root[DOMAIN_SIZE + 8] = SITE;
+
+bool site_image(const char *url) {
+    size_t len = strlen(site_root);
+    return !strncmp(url, site_root, len) && !strncmp(url + len, "/img/", 5);
+}
+
+bool valid_domain(const char *name) {
+    size_t label = 0;
+    bool dot = false, alpha = false;
+    for (size_t i = 0; name[i]; i++) {
+        char c = name[i];
+        if (i >= DOMAIN_SIZE - 1)
+            return false;
+        if (c == '.') {
+            if (!label || name[i - 1] == '-')
+                return false;
+            label = 0;
+            dot = true;
+            alpha = false;
+        } else {
+            if (c >= 'a' && c <= 'z')
+                alpha = true;
+            else if (!(c >= '0' && c <= '9') && !(label && c == '-'))
+                return false;
+            if (++label > 63)
+                return false;
+        }
+    }
+    return dot && label && alpha && name[strlen(name) - 1] != '-';
+}
+
 void copy_text(char *dst, size_t size, const char *start, const char *end) {
     size_t n = 0;
     while (start < end && n + 1 < size) {
@@ -97,8 +129,8 @@ static void cards(Page *p, char *html, bool hero) {
                     field(row.title, sizeof row.title, card, "class=\"ak-slide-title\">", '<') &&
                     field(row.path, sizeof row.path, card, "href=\"/catalogue/", '/');
             if (field(tmp, sizeof tmp, card, "<img src=\"", '"') && !strncmp(tmp, "/img/", 5) &&
-                strlen(tmp) + strlen(SITE) < sizeof row.image) {
-                strcpy(row.image, SITE);
+                strlen(tmp) + strlen(site_root) < sizeof row.image) {
+                strcpy(row.image, site_root);
                 strcat(row.image, tmp);
             }
             const char *genre = card;
@@ -239,19 +271,20 @@ json_t *variable(const char *doc, const char *key) {
 
 bool browse(Page *p) {
     Row *q = &p->source;
-    char url[768] = SITE "/";
+    char url[768];
+    snprintf(url, sizeof url, "%s/", site_root);
     if (q->kind == CATALOGUE) {
         char query[256];
         strcpy(query, q->path);
         for (char *c = query; *c; c++)
             if (*c == ' ')
                 *c = '+';
-        snprintf(url, sizeof url, SITE "/catalogue/?%s%s%spage=%d", *query ? "search=" : "", query,
+        snprintf(url, sizeof url, "%s/catalogue/?%s%s%spage=%d", site_root, *query ? "search=" : "", query,
                  *query ? "&" : "", q->number);
     } else if (q->kind >= SERIES) {
         if (!valid_path(q->path, q->kind == SERIES ? 1 : 3))
             return false;
-        snprintf(url, sizeof url, SITE "/catalogue/%s/", q->path);
+        snprintf(url, sizeof url, "%s/catalogue/%s/", site_root, q->path);
     }
     Buffer b;
     if (!download(url, NULL, 4 * 1024 * 1024, &b))

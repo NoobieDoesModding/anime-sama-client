@@ -49,6 +49,13 @@ type Saved = BTreeMap<String, String>;
 unsafe extern "C" {
     fn UIApplicationMain(argc: i32, argv: *mut *mut c_char, principal: Id, delegate: Id) -> i32;
     static _dispatch_main_q: u8;
+    fn dispatch_time(when: u64, delta: i64) -> u64;
+    fn dispatch_after_f(
+        when: u64,
+        queue: *const u8,
+        ctx: *mut c_void,
+        callback: extern "C" fn(*mut c_void),
+    );
     fn dispatch_async_f(queue: *const u8, ctx: *mut c_void, callback: extern "C" fn(*mut c_void));
 }
 
@@ -102,7 +109,80 @@ fn saved_list(s: &Saved) -> Page {
     rows.insert(0, recent::link());
     Page("Ma liste".into(), rows)
 }
+// Keep at most one update pending. UIKit owns the animation between samples.
+thread_local! {
+    static REFRESH_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+fn active_download() -> Option<u64> {
+    APP.with_borrow(|a| {
+        if a.busy {
+            return None;
+        }
+        match &a.pages.last()?.1.get(1)?.2 {
+            Action::Transfer(id, _) => Some(*id),
+            _ => None,
+        }
+    })
+}
+fn schedule_progress() {
+    if active_download().is_none() || REFRESH_PENDING.with(|flag| flag.replace(true)) {
+        return;
+    }
+    unsafe {
+        dispatch_after_f(
+            dispatch_time(0, 500_000_000),
+            &raw const _dispatch_main_q,
+            null_mut(),
+            refresh_progress,
+        );
+    }
+}
+extern "C" fn refresh_progress(_: *mut c_void) {
+    REFRESH_PENDING.with(|flag| flag.set(false));
+    let Some(id) = active_download() else { return };
+    let Ok(mut queue) = TRANSFERS.try_lock() else {
+        return schedule_progress();
+    };
+    let current = queue.current("", 0);
+    drop(queue);
+    let Some((_, t, count)) = current.filter(|(key, _, _)| *key == id) else {
+        perform(Action::Offline);
+        return;
+    };
+    let vc = APP.with_borrow_mut(|a| {
+        if let Some(row) = a.pages.last_mut().and_then(|p| p.1.first_mut()) {
+            row.0 = format!("{} · {:.0} %", t.name, t.fraction() * 100.);
+            row.1 = format!("{count} en file · {:.2} Mio/s · ≈ {} s", t.speed(), t.eta());
+        }
+        a.controller
+    });
+    unsafe {
+        let table: Id = msg_send![vc, tableView];
+        let index: Id = msg_send![class!(NSIndexPath), indexPathForRow:0isize inSection:0isize];
+        let cell: Id = msg_send![table, cellForRowAtIndexPath:index];
+        if !cell.is_null() {
+            let bar: Id = msg_send![cell, accessoryView];
+            if !bar.is_null() {
+                let _: () = msg_send![bar,setProgress:t.fraction() animated:Bool::YES];
+            }
+            let config: Id = msg_send![cell, contentConfiguration];
+            if !config.is_null() {
+                let copy: Id = msg_send![config, copy];
+                APP.with_borrow(|a| {
+                    if let Some(row) = a.pages.last().and_then(|p| p.1.first()) {
+                        let _: () = msg_send![copy,setText:ns(&row.0)];
+                        let _: () = msg_send![copy,setSecondaryText:ns(&row.1)];
+                    }
+                });
+                let _: () = msg_send![cell,setContentConfiguration:copy];
+                let _: () = msg_send![copy, release];
+            }
+        }
+    }
+    schedule_progress();
+}
 fn render() {
+    schedule_progress();
     let (vc, title) = APP.with_borrow(|a| {
         (
             a.controller,
@@ -133,6 +213,9 @@ fn perform(action: Action) {
     });
     match action {
         Action::Glass => return,
+        Action::Site => return modern::edit_site(),
+        Action::SaveSite => return modern::save_site(false),
+        Action::ResetSite => return modern::save_site(true),
         Action::History => {
             let page = recent::page();
             APP.with_borrow_mut(|a| a.pages.push(page));
@@ -222,7 +305,12 @@ extern "C" fn complete(ptr: *mut c_void) {
     match result {
         Ok(Output::Page(mut page)) => {
             update::decorate(&mut page);
-            APP.with_borrow_mut(|a| a.pages.push(page));
+            APP.with_borrow_mut(|a| {
+                if page.0 == "Hors ligne" && a.pages.last().is_some_and(|p| p.0 == page.0) {
+                    a.pages.pop();
+                }
+                a.pages.push(page)
+            });
         }
         Err(_) => APP.with_borrow_mut(|a| {
             a.pages.push(Page(
@@ -243,6 +331,7 @@ extern "C" fn complete(ptr: *mut c_void) {
                 render();
                 return;
             };
+            crate::local::stop();
             APP.with_borrow_mut(|a| {
                 a.pages.push(Page(
                     "Lecture indisponible".into(),
@@ -278,7 +367,11 @@ extern "C-unwind" fn search(_: Id, _: Sel, bar: Id) {
         let _: Bool = msg_send![bar, resignFirstResponder];
         text(msg_send![bar, text])
     };
-    perform(Action::Search(query, 1));
+    if modern::editing_site() {
+        modern::save_site(false);
+    } else {
+        perform(Action::Search(query, 1));
+    }
 }
 extern "C-unwind" fn count(_: Id, _: Sel, _: Id, _: isize) -> isize {
     APP.with_borrow(|a| a.pages.last().map_or(0, |p| p.1.len().max(1) as isize))

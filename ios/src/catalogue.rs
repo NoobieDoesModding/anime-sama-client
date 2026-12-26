@@ -36,7 +36,7 @@ impl Card {
         let scan = t.release_url.filter(|u| {
             kind == "Derniers scans"
                 && u.scheme() == "https"
-                && u.host_str() == Some("anime-sama.tv")
+                && u.origin() == anime_sama::site().origin()
                 && u.path().starts_with("/catalogue/")
         });
         Self {
@@ -126,22 +126,36 @@ pub(super) fn advance(row: &mut Row) {
     }
 }
 
+pub(super) fn reverse(row: &mut Row) {
+    if let Action::Panel(Panel::Featured(items, index)) = &mut row.2
+        && !items.is_empty()
+    {
+        *index = (*index + items.len() - 1) % items.len();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn gallery_keeps_every_theme_including_automatic() {
         let p = gallery();
-        let mut ids = Vec::new();
-        for row in p.1 {
+        let available = theme::gallery().1;
+        let expected = available
+            .into_iter()
+            .map(|row| match row.2 {
+                Action::Theme(id) => id,
+                _ => panic!("unexpected theme entry"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(expected.first(), Some(&theme::AUTO));
+        assert_eq!(p.1.len(), expected.len().div_ceil(2));
+        for (row, group) in p.1.into_iter().zip(expected.chunks(2)) {
             let Action::Panel(Panel::Themes(pair)) = row.2 else {
                 panic!()
             };
-            assert_eq!(pair.len(), 2);
-            ids.extend(pair.into_iter().map(|(id, _)| id));
+            assert!(pair.into_iter().map(|(id, _)| id).eq(group.iter().copied()));
         }
-        ids.sort();
-        assert_eq!(ids, (0..=7).collect::<Vec<_>>());
     }
 
     fn sample(name: &str) -> Title {

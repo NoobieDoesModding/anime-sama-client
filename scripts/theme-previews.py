@@ -2,10 +2,11 @@
 import json
 import random
 import subprocess
+import shutil
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "assets" / "themes"
-PALETTES = json.loads((OUT / "palettes.json").read_text())
+PALETTES = json.loads((OUT / "palettes.json").read_text(encoding="utf-8"))
 # Sky, horizon, mountain, light, sun. Palette IDs are stored on device.
 SKIES = {
     1: ("6664ed", "ffc9bb", "5142ba", "baaaff", "edff96"),
@@ -20,7 +21,10 @@ SKIES = {
 
 def scene(p):
     i = p["id"]
-    sky, horizon, mountain, light, sun = SKIES[i]
+    sky, horizon, mountain, light, sun = SKIES.get(i, tuple(
+        p[key][1:] for key in ("hero", "accent" if p["dark"] else "background", "hero",
+                               "panel" if p["dark"] else "accent", "glow")
+    ))
     dark = p["hero"] if i != 3 else "#123e3d"
     rng = random.Random(i)
     stars = ""
@@ -63,4 +67,9 @@ scenes[0] = scenes[1] + '<clipPath id="night"><path d="M166 0H288V144H122Z"/></c
     f'<g clip-path="url(#night)">{scenes[2]}</g>'
 for key, content in scenes.items():
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="288" height="144">{content}</svg>'
-    subprocess.run(["rsvg-convert", "-o", OUT / f"theme{key}@3x.png"], input=svg.encode(), check=True)
+    path = OUT / f"theme{key}@3x.png"
+    if shutil.which("rsvg-convert"):
+        subprocess.run(["rsvg-convert", "-o", path], input=svg.encode(), check=True)
+    else:
+        import resvg_py
+        path.write_bytes(resvg_py.svg_to_bytes(svg_string=svg))

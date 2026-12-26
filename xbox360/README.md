@@ -1,6 +1,18 @@
 # Anime-Sama pour Xbox 360
 
+Appuyez sur A ou B pour passer l’animation de démarrage. Sous **Ma liste**,
+choisissez **Apparence** pour les 38 thèmes et **Disposition** pour les vues
+Classique, Cinéma et Galerie de l’accueil et du catalogue. Validez avec A.
+La sauvegarde Xbox conserve les deux choix séparément si elle est disponible.
+Pendant la lecture, A met en pause et affiche la progression de l’épisode.
+
 Cette version expérimentale affiche le catalogue en 720p. Elle récupère les fiches et les épisodes directement en HTTPS. Les polices, les certificats et une mire de test sont intégrés au XEX. Aucun serveur local ni autre appareil n’est nécessaire pendant l’utilisation.
+
+## Lecture hors ligne
+
+Les épisodes récents se trouvent dans **Découvrir**. Choisissez une série, une saison, une langue puis un épisode. Sélectionnez **Télécharger cet épisode** ou **Télécharger la saison**. Le bouton de retour interrompt le transfert. Relancez la même demande pour reprendre les segments terminés. La taille estimée varie selon le débit vidéo.
+
+L’onglet **Hors ligne** ouvre les copies locales sans interroger le catalogue. Si le chargement de l’accueil est bloqué, revenez au menu puis choisissez cet onglet. En cas de coupure pendant la lecture, confirmez la reprise sur la copie locale au début du segment correspondant. Le dossier de téléchargement se trouve à côté du fichier des favoris.
 
 ## Essai dans Xenia
 

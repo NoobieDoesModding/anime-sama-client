@@ -6,7 +6,7 @@ static struct {
     AVCodecContext *ctx;
     AVFrame *frame;
     int submitted, shown, start_ms, length_ms, paused_ms;
-    uint64_t clock;
+    uint64_t clock, last_draw;
     bool flushing;
     uint32_t pixels[FRAME_WIDTH * FRAME_HEIGHT];
 } video;
@@ -65,12 +65,16 @@ bool player_push(Segment *segment, int start_ms, int length_ms) {
     video.length_ms = length_ms;
     video.shown = video.submitted = 0;
     video.flushing = false;
+#ifdef PS4
+    video.ctx = decoder_open(AV_CODEC_ID_H264, 1920 * 1088);
+#else
     video.ctx = decoder_open(AV_CODEC_ID_H264, 1280 * 736);
+#endif
     video.frame = av_frame_alloc();
     if (!video.ctx || !video.frame || !decode(0))
         return false;
     play_sound(segment, length_ms, 0);
-    video.clock = playback_time();
+    video.last_draw = video.clock = playback_time();
     return true;
 }
 void player_pause(App *app) {
@@ -101,12 +105,16 @@ bool player_tick(App *app) {
     while (video.shown <= wanted) {
         if (video.shown && !decode(wanted))
             return false;
-        if (video.shown++ == wanted || playback_time() - started >= 35) {
+        // Avoid spending another refresh interval painting an already late frame.
+        if (video.shown++ == wanted || playback_time() - video.last_draw >= 80) {
             if (!scale_frame(video.frame, video.pixels, FRAME_WIDTH, FRAME_HEIGHT))
                 return false;
+            video.last_draw = playback_time();
             draw(app, video.pixels);
             break;
         }
+        if (playback_time() - started >= 24)
+            break;
     }
     return true;
 }

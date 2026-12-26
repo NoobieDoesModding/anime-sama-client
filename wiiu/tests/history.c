@@ -41,6 +41,13 @@ int main(int argc, char **argv) {
     history_record(&ep, &series, &season);
     history_page(&p);
     assert(p.count == 3 && strstr(p.rows[0].detail, "VOSTFR"));
+    Row local = {.kind = LOCAL, .path = "offline/saison2/vf", .title = "Local / Ép. 7", .number = 6};
+    history_local(&local);
+    history_local(&local);
+    history_init("list.bin");
+    history_page(&p);
+    assert(p.count == 4 && p.rows[0].kind == EPISODE && p.rows[0].number == 6);
+    assert(!strcmp(p.rows[0].title, "Local") && strstr(history_link().detail, "Local"));
     for (int i = 0; i < 140; i++) {
         Row video = {.kind = EPISODE, .path = "demo/saison1/vf", .number = i};
         history_record(&video, &series, &season);

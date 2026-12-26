@@ -1,8 +1,9 @@
 #include "app.h"
-#if !defined(__3DS__) && !defined(__XSDK__)
+#ifndef USE_AVCODEC
 #include <neaacdec.h>
 #endif
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 // The elementary streams of each independent MPEG-TS segment are Annex B
@@ -59,7 +60,7 @@ static bool demux(Segment *s, const uint8_t *ts, size_t len, uint8_t *audio, siz
     return true;
 }
 
-#if !defined(__3DS__) && !defined(__XSDK__)
+#ifndef USE_AVCODEC
 static bool decode_audio(Segment *s, uint8_t *data, size_t len) {
     NeAACDecHandle decoder = NeAACDecOpen();
     if (!decoder)
@@ -124,6 +125,19 @@ Segment *segment_load(const char *url) {
         if (!b.data)
             return NULL;
         memcpy(b.data, demo_ts, b.len);
+    } else if (!strncmp(url, "local:", 6)) {
+        FILE *file = fopen(url + 6, "rb");
+        if (!file)
+            return NULL;
+        long len = !fseek(file, 0, SEEK_END) ? ftell(file) : -1;
+        rewind(file);
+        b.data = len > 0 && len <= SEGMENT_LIMIT ? malloc((size_t)len) : NULL;
+        b.len = b.data ? fread(b.data, 1, (size_t)len, file) : 0;
+        fclose(file);
+        if (!b.data || b.len != (size_t)len) {
+            free(b.data);
+            return NULL;
+        }
     } else if (!download(url, NULL, SEGMENT_LIMIT, &b))
         return NULL;
     Segment *s = calloc(1, sizeof *s);

@@ -38,6 +38,8 @@ fn edition() -> anime_sama::updates::Edition {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(feature = "desktop")]
+    desktop::load_site();
     let client = Client::default();
     match args.first().map(String::as_str) {
         #[cfg(feature = "desktop")]
@@ -60,6 +62,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else {
                 println!("Up to date");
+            }
+        }
+        #[cfg(feature = "desktop")]
+        Some("history") if args.len() == 1 => {
+            let lib = desktop::library::Library::open();
+            if let Some(error) = lib.error {
+                return Err(error.into());
+            }
+            if lib.history.is_empty() {
+                println!("No playback history.");
+            }
+            for entry in &lib.history {
+                let t = entry.seconds as u64;
+                println!("{} | {} | {}:{:02}",entry.title.name,entry.visit().subtitle(), t/60, t%60);
             }
         }
         #[cfg(feature = "desktop")]
@@ -101,7 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             #[cfg(feature = "desktop")]
             println!(
-                "Run without arguments for the desktop app, use --mute to start muted or update to install the new version.\nHistory: import-history <file.json> | export-history <file.json>"
+                "Run without arguments for the desktop app, use --mute to start muted or update to install the new version.\nHistory: history | import-history <file.json> | export-history <file.json>"
             );
         }
         #[cfg(not(feature = "desktop"))]

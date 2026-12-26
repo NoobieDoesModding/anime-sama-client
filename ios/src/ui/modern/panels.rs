@@ -175,6 +175,25 @@ extern "C-unwind" fn tap(_: Id, _: Sel, sender: Id) {
     }
 }
 
+extern "C-unwind" fn previous(vc: Id, _: Sel, sender: Id) {
+    let i: usize = unsafe { msg_send![sender, tag] };
+    let changed = APP.with_borrow_mut(|a| {
+        if a.busy || a.controller != vc {
+            return false;
+        }
+        if let Some(row) = a.pages.last_mut().and_then(|p| p.1.get_mut(i))
+            && matches!(row.2, Action::Panel(Panel::Featured(..)))
+        {
+            catalogue::reverse(row);
+            return true;
+        }
+        false
+    });
+    if changed {
+        render();
+    }
+}
+
 extern "C-unwind" fn next(vc: Id, _: Sel, sender: Id) {
     let i: usize = unsafe { msg_send![sender, tag] };
     let changed = APP.with_borrow_mut(|a| {
@@ -318,6 +337,26 @@ fn banner(
             let _: () = msg_send![hit,setTag:(i*2) as isize];
             fill(canvas, hit, 0., 0.);
             if total > 1 {
+                let previous = icon_button(
+                    vc,
+                    "Sélection précédente",
+                    "chevron.left",
+                    sel!(previousFeature:),
+                );
+                let _: () = msg_send![previous,setTag:i as isize];
+                let _: () = msg_send![previous,setBackgroundColor:color(p.glow)];
+                let _: () = msg_send![previous,setTintColor:color(p.hero)];
+                add(canvas, previous);
+                pin(
+                    anchor!(previous, trailingAnchor),
+                    anchor!(canvas, trailingAnchor),
+                    -68.,
+                );
+                pin(
+                    anchor!(previous, bottomAnchor),
+                    anchor!(canvas, bottomAnchor),
+                    -bottom,
+                );
                 let b = icon_button(
                     vc,
                     "Sélection suivante",
@@ -684,6 +723,7 @@ pub(super) fn register(table: &mut ClassBuilder) {
         );
         gradient.register();
         table.add_method(sel!(chooseTheme:), choose_theme as Cmd);
+        table.add_method(sel!(previousFeature:), previous as Cmd);
         table.add_method(sel!(nextFeature:), next as Cmd);
         table.add_method(sel!(openCard:), tap as Cmd);
         table.add_protocol(AnyProtocol::get(c"UICollectionViewDataSource").unwrap());

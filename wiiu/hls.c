@@ -157,6 +157,13 @@ static Playlist *parse(char *text, const char *base, char *variant) {
         if (!strncmp(line, "#EXT-X-STREAM-INF:", 18)) {
             char *band = strstr(line, "BANDWIDTH=");
             rate = band ? strtol(band + 10, NULL, 10) : 0;
+#ifdef PS4
+            const char *res = strstr(line, "RESOLUTION=");
+            int width, height;
+            if (res && sscanf(res + 11, "%dx%d", &width, &height) == 2 &&
+                (width > 1920 || height > 1080))
+                rate = -1;
+#endif
         } else if (!strncmp(line, "#EXTINF:", 8)) {
             double sec = strtod(line + 8, NULL);
             if (!(sec > 0 && sec <= 30))
@@ -170,8 +177,18 @@ static Playlist *parse(char *text, const char *base, char *variant) {
             char url[MAX_URL];
             if (!join(base, line, url))
                 break;
+#ifdef PS4
+            if (rate == -1) {
+                rate = 0;
+                continue;
+            }
+#endif
             if (rate > 0 && ext(url, ".m3u8")) {
+#ifdef PS4
+                if (rate > best) {
+#else
                 if (!best || rate < best) {
+#endif
                     best = rate;
                     strcpy(variant, url);
                 }
@@ -193,16 +210,18 @@ static Playlist *parse(char *text, const char *base, char *variant) {
 
 static Playlist *links(const char *page, const char *token, const char *id, bool uq) {
     char endpoint[MAX_URL], url[MAX_URL], name[256];
-    if (snprintf(endpoint, sizeof endpoint, SITE "/api/lien.php?j=%s&l=%s", token, id) >= MAX_URL)
+    if (snprintf(endpoint, sizeof endpoint, "%s/api/lien.php?j=%s&l=%s", site_root, token, id) >= MAX_URL)
         return NULL;
     Buffer b;
     if (!download(endpoint, page, 32768, &b))
         return NULL;
     json_t *data = json_loads(b.data, 0, NULL);
     free(b.data);
+    char referer[sizeof site_root + 1];
+    snprintf(referer, sizeof referer, "%s/", site_root);
     const char *embed = json_string_value(json_object_get(data, "u"));
     bool ok = embed && host(embed, name) && (uq ? !strcmp(name, "uqload.vc") : vidmoly(name)) &&
-              download(embed, SITE "/", 2 * 1024 * 1024, &b);
+              download(embed, referer, 2 * 1024 * 1024, &b);
     json_decref(data);
     if (!ok)
         return NULL;
@@ -226,7 +245,7 @@ Playlist *resolve(const Row *episode) {
     if (!valid_path(episode->path, 3))
         return NULL;
     char page[512];
-    snprintf(page, sizeof page, SITE "/catalogue/%s/", episode->path);
+    snprintf(page, sizeof page, "%s/catalogue/%s/", site_root, episode->path);
     Buffer b;
     if (!download(page, NULL, 4 * 1024 * 1024, &b))
         return NULL;

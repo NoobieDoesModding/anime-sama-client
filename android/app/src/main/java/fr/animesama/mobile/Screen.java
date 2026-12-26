@@ -23,11 +23,32 @@ abstract class Screen extends Activity {
     static final int ON_HERO = 0xffffffff;
     int BG, INK, MUTED, SURFACE, PANEL, ACCENT, ON_ACCENT, HERO, GLOW;
     int themeMode;
+    String profile;
+    void enter(View v,int delay) {
+        v.animate().cancel();
+        v.setAlpha(1f);
+        v.setTranslationY(0);
+        if (android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0) return;
+        v.setAlpha(0f);
+        v.setTranslationY(dp(12));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(235)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
     Palette palette;
     private static Typeface bold, condensed;
     private int generation;
+    static final String DEFAULT_SITE = "https://anime-sama.tv/";
+    String siteUrl;
+
+    String savedSite() {
+        return getSharedPreferences("settings", 0).getString("site", DEFAULT_SITE);
+    }
 
     @Override protected void onCreate(Bundle state) {
+        profile=Profiles.current(this);
+        siteUrl = Api.setSite(savedSite());
+        if (siteUrl == null) siteUrl = Api.setSite(DEFAULT_SITE);
         Palette.load(this);
         themeMode = Palette.preference(this);
         palette = Palette.resolve(themeMode, getResources().getConfiguration());
@@ -167,9 +188,64 @@ abstract class Screen extends Activity {
         }
         return answer.toString();
     }
+    String offlineRoot() {
+        return new java.io.File(getFilesDir(), "Downloads").getAbsolutePath();
+    }
+
+    void downloadEpisode(String url, String name, Integer index) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 601);
+        DownloadService.send(this,Api.json("download","root",offlineRoot(),"url",url,"name",name,"index",index));
+        Toast.makeText(this,"Ajouté à la file",Toast.LENGTH_SHORT).show();
+    }
+
+    void transferPanel(LinearLayout parent) {
+        LinearLayout panel = box(false);
+        TextView status = text("",14,ACCENT,true);
+        ProgressBar meter = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        meter.setMax(10000);
+        LinearLayout actions = box(true);
+        TextView pause = button("Pause",PANEL,ACCENT,v -> {
+            JSONObject s = DownloadService.state;
+            DownloadService.send(this,Api.json("transfer","id",s.optLong("id"),"command",
+                    s.optBoolean("paused") ? "resume" : "pause"));
+        });
+        actions.addView(pause, share(48));
+        actions.addView(button("Annuler",PANEL,INK,v -> DownloadService.send(this,
+                Api.json("transfer","id",DownloadService.state.optLong("id"),"command","cancel"))),share(48));
+        panel.addView(status);
+        panel.addView(meter,size(MATCH,12));
+        panel.addView(actions);
+        parent.addView(panel);
+        status.setOnClickListener(v -> actions.setVisibility(actions.getVisibility()==View.GONE?View.VISIBLE:View.GONE));
+        panel.post(new Runnable() {
+            JSONObject last;
+            long id;
+            @Override public void run() {
+                if (!panel.isAttachedToWindow()) return;
+                JSONObject s = DownloadService.state;
+                if (s != last) {
+                    last=s;
+                    panel.setVisibility(s.has("id")?View.VISIBLE:View.GONE);
+                    if (s.has("id")) {
+                        if (id!=s.optLong("id")) meter.setProgress(0);
+                        id=s.optLong("id");
+                        status.setText(String.format("↓ %s · %.0f %% · %.2f Mio/s · ≈ %d s",
+                            s.optString("name"),100*s.optDouble("progress"),s.optDouble("speed"),s.optLong("eta")));
+                        pause.setText(s.optBoolean("paused")?"Reprendre":"Pause");
+                        android.animation.ObjectAnimator.ofInt(meter,"progress",meter.getProgress(),
+                            (int)(10000*s.optDouble("progress"))).setDuration(470).start();
+                    }
+                }
+                panel.postDelayed(this,450);
+            }
+        });
+    }
+
     void openSite(String url) {
         Uri uri = Uri.parse(url);
-        if (!"https".equals(uri.getScheme()) || !"anime-sama.tv".equals(uri.getHost())) return;
+        if (!"https".equals(uri.getScheme()) || !Uri.parse(siteUrl).getAuthority().equals(uri.getAuthority())) return;
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
         catch (ActivityNotFoundException e) {
             Toast.makeText(this, "Aucun navigateur installé.", Toast.LENGTH_SHORT).show();

@@ -2,9 +2,12 @@ use super::*;
 use std::io::{self, Read};
 
 pub(super) fn link() -> Row {
+    let detail = load().ok().and_then(|items| {
+        items.first().map(|last| format!("{} · {} · {} entrées", last.name, last.subtitle(), items.len()))
+    }).unwrap_or_else(|| "Revoir un épisode ou importer une sauvegarde JSON".into());
     Row(
         "Historique".into(),
-        "Revoir un épisode ou importer une sauvegarde JSON".into(),
+        detail,
         Action::History,
     )
 }
@@ -28,8 +31,12 @@ fn save(visits: &[Visit]) {
         let _: () = msg_send![defaults,setObject:ns(&json),forKey:ns("history.v1")];
     }
     APP.with_borrow_mut(|a| {
-        if let Some(p) = a.pages.last_mut().filter(|p| p.0 == "Historique") {
-            *p = page();
+        for p in &mut a.pages {
+            if p.0 == "Historique" {
+                *p = page();
+            } else if p.0 == "Ma liste" && matches!(p.1.first(), Some(Row(_, _, Action::History))) {
+                p.1[0] = link();
+            }
         }
     });
 }

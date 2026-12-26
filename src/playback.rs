@@ -1,5 +1,5 @@
 //! Parse the data published by the season and player pages without executing scripts.
-use super::{Client, Error, SITE, absolute, css, valid_slug};
+use super::{Client, Error, absolute, css, site, valid_slug};
 use regex::Regex;
 use scraper::Html;
 use std::sync::LazyLock;
@@ -15,7 +15,7 @@ impl Season {
     /// Restore a season selected by a native UI. Only catalogue routes are valid.
     pub fn from_catalogue_url(url: Url) -> Result<Self, Error> {
         let parts: Vec<_> = url.path().trim_end_matches('/').split('/').collect();
-        if url.origin() != Url::parse(SITE).unwrap().origin()
+        if url.origin() != site().origin()
             || !url.username().is_empty()
             || url.password().is_some()
             || url.query().is_some()
@@ -74,7 +74,7 @@ impl Host {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Quality {
     Eco,
     Auto,
@@ -90,6 +90,11 @@ pub struct Episodes {
 }
 
 impl Episodes {
+    /// Local entries contain no expiring stream credentials.
+    pub fn local(labels: Vec<String>, season: &Season) -> Self {
+        Self { labels, languages: vec![], page: season.url().clone(), token: String::new(), sources: vec![] }
+    }
+
     pub fn available(&self, index: usize) -> bool {
         self.hosts(index).next().is_some()
     }
@@ -412,6 +417,9 @@ impl Client {
             .map(|(_, id)| *id)
             .ok_or(Error::Unavailable)?;
         let mut endpoint = absolute("/api/lien.php").unwrap();
+        if episodes.page.origin() != endpoint.origin() {
+            return Err(Error::Unavailable);
+        }
         endpoint
             .query_pairs_mut()
             .append_pair("j", &episodes.token)
@@ -435,7 +443,7 @@ impl Client {
         let html = self
             .0
             .get(embed.as_str())
-            .header("Referer", SITE)
+            .header("Referer", site().as_str())
             .call()?
             .body_mut()
             .with_config()

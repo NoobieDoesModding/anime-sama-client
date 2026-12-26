@@ -28,18 +28,18 @@ static void flip(void) {
     surface->index ^= 1;
 }
 static void pill(int x, int y, int w, int h, const char *label, bool active) {
-    box(x, y, w, h, active ? PRIMARY : PALE);
-    text(x, y + (h - 23) / 2, w, 19, active ? WHITE : PRIMARY, label, true);
+    box(x, y, w, h, active ? PURPLE : PALE);
+    text(x, y + (h - 23) / 2, w, 19, active ? INK : PRIMARY, label, true);
 }
 static void home(const App *a) {
     const Page *p = a->page;
     const Row *r = &p->rows[a->hero];
-    box(24, 72, 912, 200, PRIMARY);
+    box(24, 72, 912, 200, PURPLE);
     image(535, 72, 401, 200, r->image);
     for (int j = 0; j < 200; j++) {
         int dx = (200 - j) / 3;
-        fill(535, 72 + j, dx + 1, 1, PRIMARY);
-        fill(535 + dx, 72 + j, 3, 1, WHITE);
+        fill(535, 72 + j, dx + 1, 1, PURPLE);
+        fill(535 + dx, 72 + j, 3, 1, INK);
         fill(541 + dx, 72 + j, 4, 1, LIME);
     }
     char info[64];
@@ -49,11 +49,11 @@ static void home(const App *a) {
     int size = 43;
     while (size > 28 && measure(r->title, size) > 480)
         size -= 3;
-    text(47, 113, 480, size, WHITE, r->title, false);
+    text(47, 113, 480, size, INK, r->title, false);
     display_font = false;
-    text(48, 170, 470, 18, WHITE, r->detail, false);
-    box(48, 211, 172, 42, p->selected < p->featured && !a->sidebar ? LIME : WHITE);
-    text(48, 219, 172, 20, TEXT, "Voir la fiche  >", true);
+    text(48, 170, 470, 18, INK, r->detail, false);
+    box(48, 211, 172, 42, p->selected < p->featured && !a->sidebar ? LIME : INK);
+    text(48, 219, 172, 20, 0x151525ff, "Voir la fiche  >", true);
     if (saved(r))
         text(242, 222, 193, 17, LIME, "Dans ma liste", false);
     pill(412, 211, 48, 42, "<", false);
@@ -77,7 +77,7 @@ static void list(const App *a) {
     const Page *p = a->page;
     if (!p->count) {
         text(32, 242, 896, 22, MUTED,
-             p->source.kind == HISTORY ? "Aucun épisode visionné." : a->tab == LIST ? "Appuyez sur Carré pour ajouter une série depuis sa fiche."
+             a->tab == RECENT ? "Aucun téléchargement." : p->source.kind == HISTORY ? "Aucun épisode visionné." : a->tab == LIST ? "Appuyez sur Carré pour ajouter une série depuis sa fiche."
                             : "Choisissez un onglet ou réessayez avec Croix.",
              true);
         return;
@@ -97,13 +97,15 @@ static void list(const App *a) {
         const Row *r = &p->rows[n];
         bool active = n == p->selected && !a->sidebar;
         int y = 79 + i * 85;
-        box(x, y, 936 - x, 77, active ? PRIMARY : WHITE);
-        int start = x + 20;
+        box(x, y, 936 - x, 77, active ? PURPLE : WHITE);
+        if (active) fill(x+2,87+(int)(85*a->focus),4,56,LIME);
+        episode_rail(a,r,x+10,y+72,916-x);
+        int start = x + 20 + (int)(a->slide*14);
         if (*r->image) {
             image(x + 8, y + 7, 112, 63, r->image);
             start += 120;
         }
-        text(start, y + (*r->detail ? 9 : 22), 826 - start, 23, active ? WHITE : TEXT, r->title,
+        text(start, y + (*r->detail ? 9 : 22), 826 - start, 23, active ? INK : TEXT, r->title,
              false);
         if (*r->detail)
             text(start, y + 42, 826 - start, 17, active ? PALE : MUTED, r->detail, false);
@@ -115,7 +117,7 @@ static void list(const App *a) {
     }
 }
 static void menu(const App *a) {
-    static const char *names[] = {"Découvrir", "Catalogue", "Épisodes", "Ma liste", "Test vidéo"};
+    static const char *names[] = {"Découvrir", "Catalogue", "Hors ligne", "Ma liste", "Test vidéo"};
     const Page *p = a->page;
     fill(0, 0, WIDTH, HEIGHT, PAPER);
     fill(0, 0, WIDTH, 64, WHITE);
@@ -128,8 +130,8 @@ static void menu(const App *a) {
         for (int i = 0; i < 4; i++) {
             int x = 218 + 125 * i;
             if (a->tab == i && !a->sidebar)
-                box(x, 10, 122, 44, PRIMARY);
-            text(x, 20, 122, 18, a->tab == i && !a->sidebar ? WHITE : MUTED, names[i], true);
+                box(x, 10, 122, 44, PURPLE);
+            text(x, 20, 122, 18, a->tab == i && !a->sidebar ? INK : MUTED, names[i], true);
         }
     }
     pill(726, 10, 144, 44, "Recherche", false);
@@ -138,6 +140,12 @@ static void menu(const App *a) {
         home(a);
     else
         list(a);
+    progress_rail(a,0,538,960);
+    if (*a->transfer_label) {
+        text(22,499,555,18,TEXT,a->transfer_label,false);
+        if (a->tab==RECENT && a->transfer_count)
+            text(580,499,360,17,PRIMARY,"Triangle : pause / Carré : annuler",false);
+    }
     if (a->sidebar) {
         fill(0, 64, 960, 68, WHITE);
         for (int i = 0; i < 5; i++)
@@ -151,16 +159,16 @@ static void menu(const App *a) {
 }
 static void keyboard(const App *a) {
     background();
-    text(30, 18, 690, 30, INK, "Rechercher un anime", false);
+    text(30, 18, 690, 30, INK, a->editing_site ? "Site HTTPS" : "Rechercher un anime", false);
     pill(774, 14, 150, 46, "Retour", false);
     box(30, 78, 900, 72, PANEL);
-    text(54, 94, 850, 30, LIME, *a->query ? a->query : "Titre de la série", false);
+    text(54, 94, 850, 30, LIME, a->editing_site ? (a->domain[0] ? a->domain : "OK = site par défaut") : *a->query ? a->query : "Titre de la série", false);
     for (int i = 0; i < 40; i++) {
-        static const char *extra[] = {"Espace", "Effacer", "Vider", "OK"};
+        const char *extra[] = {a->editing_site ? "." : "Espace", "Effacer", a->editing_site ? "-" : "Vider", "OK"};
         char key[2] = {(char)(i < 26 ? 'A' + i : '0' + i - 26), 0};
         int x = 30 + i % 10 * 91, y = 175 + i / 10 * 78;
-        box(x, y, 81, 68, a->key == i ? PRIMARY : PANEL);
-        text(x, y + (i >= 36 ? 22 : 14), 81, i >= 36 ? 18 : 30, i == 39 ? LIME : WHITE,
+        box(x, y, 81, 68, a->key == i ? PURPLE : PANEL);
+        text(x, y + (i >= 36 ? 22 : 14), 81, i >= 36 ? 18 : 30, i == 39 ? LIME : INK,
              i >= 36 ? extra[i - 36] : key, true);
     }
     text(0, 503, 960, 18, SOFT,
@@ -176,7 +184,7 @@ static void playback(const App *a, const uint32_t *frame) {
     if (!a->paused && !a->buffering && a->seconds >= 4)
         return;
     box(24, 391, 912, 133, DARK);
-    text(44, 403, 650, 21, WHITE, a->playing, false);
+    text(44, 403, 650, 21, INK, a->playing, false);
     char time[64];
     snprintf(time, sizeof time, "%02d:%02d  /  %02d:%02d", a->seconds / 60, a->seconds % 60,
              a->duration / 60, a->duration % 60);
@@ -195,6 +203,9 @@ static void playback(const App *a, const uint32_t *frame) {
 }
 void draw(const App *a, const uint32_t *frame) {
     switch (a->mode) {
+    case READER:
+        scan_draw(a, 960, 544, "Gauche / Droite   Pages      Haut / Bas   Défiler      Croix   Zoom      Rond   Retour");
+        break;
     case MENU:
         menu(a);
         break;
@@ -207,13 +218,14 @@ void draw(const App *a, const uint32_t *frame) {
     default:
         background();
         badge(453, 119, 54);
-        text(10, 186, 940, 32, WHITE, "Anime-Sama", true);
-        text(15, 252, 930, 22, SOFT, a->mode == LOADING ? "Chargement..." : a->message, true);
+        text(10, 186, 940, 32, INK, "Anime-Sama", true);
+        text(15, 252, 930, 22, SOFT, a->mode == LOADING ? loading_text(a) : a->message, true);
         pill(367, 327, 226, 54, "Retour", true);
     }
     flip();
 }
 Button touch(const App *a, int x, int y, int *selection) {
+    if (a->mode == READER) return y < 50 ? BACK : x < 300 ? LEFT : x > 660 ? RIGHT : ACCEPT;
     if (a->mode == PLAYER) {
         if (y >= 450 && (a->paused || a->buffering || a->seconds < 4))
             return x < 230 ? LEFT : x < 518 ? ACCEPT : x < 711 ? RIGHT : BACK;

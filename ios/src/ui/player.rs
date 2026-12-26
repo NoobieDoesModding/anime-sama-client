@@ -97,6 +97,7 @@ pub(super) extern "C-unwind" fn returned(vc: Id, _: Sel, animated: Bool) {
 }
 
 pub(super) fn stop() {
+    crate::local::stop();
     PENDING.take();
     let player = PLAYER.take();
     if player.is_null() {

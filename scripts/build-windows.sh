@@ -19,7 +19,7 @@ fi
 
 # Use the import library and DLL from the same libmpv release.
 unzip -op "$archive" libmpv.dll.a > "$work/libmpv.dll.a"
-printf '1 ICON "%s"\n' "$PWD/assets/anime-sama-icon.ico" > "$work/anime-sama.rc"
+printf '1 ICON "%s"\n' "$PWD/assets/icons/windows.ico" > "$work/anime-sama.rc"
 llvm-windres -I "$PWD" -O coff "$work/anime-sama.rc" "$work/anime-sama-icon.o"
 cargo rustc --bin anime-sama --locked --release --target "$target" --target-dir target -- \
     -L "native=$work" -C link-arg="$work/anime-sama-icon.o"
@@ -29,7 +29,7 @@ unzip -op "$archive" libmpv-2.dll > "$folder/libmpv-2.dll"
 unzip -op "$archive" LICENSE.LGPL > "$folder/LICENSE.LGPL"
 cp assets/OFL.txt "$folder/Lato-OFL.txt"
 cp assets/bebas/OFL.txt "$folder/Bebas-Neue-OFL.txt"
-cp assets/anime-sama-icon.ico "$folder/anime-sama.ico"
+cp assets/icons/windows.ico "$folder/anime-sama.ico"
 cp scripts/windows-lisez-moi.txt "$folder/LISEZ-MOI.txt"
 printf '\nWindows 10 et 11 x64. Lecteur libmpv 0.42.0 (LGPL).\n%s\n' "$url" >> "$folder/LISEZ-MOI.txt"
 

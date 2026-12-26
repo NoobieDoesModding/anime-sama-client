@@ -1,5 +1,9 @@
 //! Blocking, read-only client for Anime-Sama's public French catalogue.
+pub mod animation;
+pub mod transfers;
 pub mod history;
+pub mod manga;
+pub mod offline;
 mod playback;
 pub mod skip;
 pub mod updates;
@@ -8,7 +12,8 @@ use scraper::{ElementRef, Html, Selector};
 use std::time::Duration;
 use url::Url;
 
-const SITE: &str = "https://anime-sama.tv/";
+mod site;
+pub use site::{DEFAULT_SITE, parse_site, set_site, site};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -42,7 +47,7 @@ pub struct Title {
 
 impl Title {
     pub fn url(&self) -> String {
-        format!("{SITE}catalogue/{}/", self.slug)
+        format!("{}catalogue/{}/", site(), self.slug)
     }
 }
 
@@ -113,7 +118,7 @@ impl Client {
     }
 
     pub fn home(&self) -> Result<Home, Error> {
-        parse_home(&self.document(SITE)?)
+        parse_home(&self.document(site().as_str())?)
     }
 
     /// Use an empty query to browse the complete catalogue, one page at a time.
@@ -130,7 +135,7 @@ impl Client {
         if !valid_slug(slug) {
             return Err(Error::Slug);
         }
-        parse_details(&self.document(&format!("{SITE}catalogue/{slug}/"))?, slug)
+        parse_details(&self.document(&format!("{}catalogue/{slug}/", site()))?, slug)
     }
 
     pub fn artwork(&self, url: &Url) -> Result<Vec<u8>, Error> {
@@ -149,7 +154,7 @@ impl Client {
 }
 
 fn search_url(query: &str, page: u32) -> Url {
-    let mut url = Url::parse(SITE).unwrap().join("catalogue/").unwrap();
+    let mut url = site().join("catalogue/").unwrap();
     if !query.trim().is_empty() {
         url.query_pairs_mut().append_pair("search", query.trim());
     }
@@ -167,7 +172,7 @@ fn valid_slug(slug: &str) -> bool {
 }
 
 fn absolute(path: &str) -> Option<Url> {
-    let url = Url::parse(SITE).unwrap().join(path).ok()?;
+    let url = site().join(path).ok()?;
     (url.scheme() == "https"
         && url.username().is_empty()
         && url.password().is_none()
@@ -177,7 +182,7 @@ fn absolute(path: &str) -> Option<Url> {
 
 fn catalogue_link(path: &str) -> Option<(String, Url)> {
     let url = absolute(path)?;
-    if url.host_str()? != "anime-sama.tv" {
+    if url.origin() != site().origin() {
         return None;
     }
     let slug = url.path().strip_prefix("/catalogue/")?.split('/').next()?;
@@ -190,9 +195,13 @@ fn is_artwork(url: &Url) -> bool {
         && url.username().is_empty()
         && url.password().is_none()
         && match url.host_str() {
-            Some("anime-sama.tv") => url.path().starts_with("/img/"),
+            Some(_) if url.path().starts_with("/img/") && url.origin() == site().origin() => true,
             Some("cdn.jsdelivr.net") => url.path().starts_with("/gh/Anime-Sama/IMG@img/"),
             Some("raw.githubusercontent.com") => url.path().starts_with("/Anime-Sama/IMG/img/"),
+            Some("uploads.mangadex.org") if url.path().starts_with("/covers/") => true,
+            Some(host) if host.ends_with(".mangadex.org") || host.ends_with(".mangadex.network") => {
+                url.path().starts_with("/data/") || url.path().starts_with("/data-saver/")
+            }
             _ => false,
         }
 }
@@ -421,5 +430,21 @@ mod tests {
         assert!(!is_artwork(
             &Url::parse("https://cdn.jsdelivr.net/other/a.jpg").unwrap()
         ));
+    }
+
+    #[test]
+    fn mangadex_artwork_paths() {
+        for (url,allowed) in [
+            ("https://node.mangadex.network/data-saver/hash/001.jpg",true),
+            ("https://node.mangadex.network/data/hash/001.jpg",true),
+            ("http://node.mangadex.network/data/hash/001.jpg",false),
+            ("https://fake-mangadex.network/data/hash/001.jpg",false),
+            ("https://node.mangadex.network/other/hash/001.jpg",false),
+        ] { assert_eq!(is_artwork(&Url::parse(url).unwrap()),allowed); }
+        for path in ["covers/id/cover.jpg", "data/hash/page.png"] {
+            let url = Url::parse(&format!("https://uploads.mangadex.org/{path}")).unwrap();
+            assert!(is_artwork(&url));
+        }
+        assert!(!is_artwork(&Url::parse("https://uploads.mangadex.org/other/file").unwrap()));
     }
 }

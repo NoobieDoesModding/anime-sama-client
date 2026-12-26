@@ -43,9 +43,14 @@ void draw(const App *app, const uint32_t *frame) {
     for (int id = 0; id < 2; id++) {
         surface = &screens[id];
         pixels = surface->base + surface->index * surface->half;
-        if (app->mode != MENU && (id || !frame))
+        if (app->mode != MENU && app->mode != BOOT && (id || !frame))
             background();
         switch (app->mode) {
+        case READER:
+            if (id) scan_draw(app, 854, 480, "A   Zoom     B   Retour     Gauche / Droite   Pages");
+            else tv_reader(app);
+            break;
+        case BOOT: boot(app->boot_ms, id); break;
         case MENU:
             menu(app, id);
             break;
@@ -58,7 +63,7 @@ void draw(const App *app, const uint32_t *frame) {
         default:
             header(app->page->source.title);
             text(24, id ? 165 : 290, surface->width - 48, 28, INK,
-                 app->mode == LOADING ? "Chargement..." : app->message, true);
+                 app->mode == LOADING ? loading_text(app) : app->message, true);
             box(surface->width / 2 - 160, id ? 300 : 430, 320, 75, PURPLE);
             text(surface->width / 2 - 160, id ? 319 : 449, 320, 28, INK, "B    Retour", true);
         }
@@ -69,6 +74,7 @@ void draw(const App *app, const uint32_t *frame) {
 }
 
 Button touch(const App *app, int x, int y, int *selection) {
+    if (app->mode == READER) return y < 50 ? BACK : x < 280 ? LEFT : x > 570 ? RIGHT : ACCEPT;
     if (app->mode == KEYBOARD && x >= 665 && x < 820 && y >= 6 && y < 54)
         return BACK;
     if (app->mode == KEYBOARD && x >= 27 && x < 827 && y >= 136 && y < 456) {

@@ -10,3 +10,7 @@
 /ios/target/
 /tv/target/
 /tv/
+/site/
+/assets/
+__pycache__/
+*.pyc

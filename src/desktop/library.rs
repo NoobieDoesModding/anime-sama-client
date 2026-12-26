@@ -23,6 +23,13 @@ pub struct Entry {
 }
 
 impl Entry {
+    // Desktop history stores absolute URLs. Replay only their catalogue path on the active site.
+    pub fn current_season(&self) -> url::Url {
+        let mut url = anime_sama::site();
+        url.set_path(self.season.path());
+        url
+    }
+
     pub fn visit(&self) -> Visit {
         Visit {
             name: self.title.name.clone(),
@@ -57,7 +64,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub struct Library {
     db: Option<Connection>,
     pub history: Vec<Entry>,
-    statuses: Vec<(Title, usize)>,
+    pub(super) statuses: Vec<(Title, usize)>,
     pub error: Option<String>,
     tab: usize,
     file: String,
@@ -119,7 +126,7 @@ impl Library {
             .map(|(_, i)| *i)
     }
 
-    fn set(&mut self, t: &Title, status: Option<usize>) -> Result<()> {
+    pub(super) fn set(&mut self, t: &Title, status: Option<usize>) -> Result<()> {
         let db = self.db.as_ref().ok_or("SQLite")?;
         if let Some(i) = status {
             db.execute(
@@ -416,7 +423,7 @@ impl Library {
                 }
                 if resp.clicked() {
                     let mut t = e.title.clone();
-                    t.release_url = Some(e.season.clone());
+                    t.release_url = Some(e.current_season());
                     t.release = Some(e.visit().label());
                     return Some(t);
                 }

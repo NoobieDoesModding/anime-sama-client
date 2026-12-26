@@ -2,7 +2,7 @@
 #include <curl/curl.h>
 #include <stdlib.h>
 #include <string.h>
-#if !defined(__3DS__) && !defined(__XSDK__)
+#ifndef USE_AVCODEC
 #include <webp/decode.h>
 #endif
 
@@ -61,7 +61,11 @@ static bool init(void) {
         return false;
     }
 #endif
+#if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(client, CURLOPT_PROTOCOLS_STR, "https");
+#else
+    curl_easy_setopt(client, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+#endif
 #ifdef __3DS__
     curl_easy_setopt(client, CURLOPT_CAINFO, "romfs:/cacert.pem");
     curl_easy_setopt(client, CURLOPT_USERAGENT, "anime-sama-3ds/1");
@@ -74,6 +78,13 @@ static bool init(void) {
     curl_easy_setopt(client, CURLOPT_USERAGENT, "anime-sama-xbox360/1");
     if (use_doh)
         curl_easy_setopt(client, CURLOPT_DOH_URL, "https://1.1.1.1/dns-query");
+#elif defined(ANIME_PLAYSTATION)
+    curl_easy_setopt(client, CURLOPT_USERAGENT, "anime-sama-playstation/1");
+#ifdef ANIME_CA_FILE
+    curl_easy_setopt(client, CURLOPT_CAINFO, ANIME_CA_FILE);
+#endif
+#elif defined(__SWITCH__)
+    curl_easy_setopt(client, CURLOPT_USERAGENT, "anime-sama-switch/1");
 #elif defined(__vita__)
     curl_easy_setopt(client, CURLOPT_CAINFO, "app0:/cacert.pem");
     curl_easy_setopt(client, CURLOPT_USERAGENT, "anime-sama-vita/1");
@@ -101,11 +112,23 @@ void net_close(void) {
 #endif
 }
 
+typedef struct {
+    Buffer *out;
+    ChunkSink sink;
+    void *ctx;
+} Receiver;
+
 static size_t append(char *chunk, size_t size, size_t count, void *arg) {
-    Buffer *b = arg;
+    Receiver *dest = arg;
+    Buffer *b = dest->out;
     size_t n = size * count;
     if (n > b->limit - b->len || interrupted())
         return 0;
+    if (dest->sink) {
+        if (!dest->sink(dest->ctx,chunk,n)) return 0;
+        b->len += n;
+        return n;
+    }
     if (b->len + n + 1 > b->capacity) {
         size_t capacity = (b->len + n + 1) * 2;
         if (capacity > b->limit + 1)
@@ -129,14 +152,16 @@ static int progress(void *p, curl_off_t a, curl_off_t b, curl_off_t c, curl_off_
     (void)d;
     return interrupted();
 }
-bool download(const char *url, const char *referer, size_t limit, Buffer *out) {
+static bool fetch_bytes(const char *url, const char *referer, size_t limit, Buffer *out,
+                        ChunkSink sink, void *ctx) {
     *out = (Buffer){.limit = limit};
     if (interrupted() || !init())
         return false;
     curl_easy_setopt(client, CURLOPT_URL, url);
     curl_easy_setopt(client, CURLOPT_REFERER, referer);
     curl_easy_setopt(client, CURLOPT_WRITEFUNCTION, append);
-    curl_easy_setopt(client, CURLOPT_WRITEDATA, out);
+    Receiver dest = {out,sink,ctx};
+    curl_easy_setopt(client, CURLOPT_WRITEDATA, &dest);
     curl_easy_setopt(client, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(client, CURLOPT_XFERINFOFUNCTION, progress);
     CURLcode result = curl_easy_perform(client);
@@ -148,7 +173,7 @@ bool download(const char *url, const char *referer, size_t limit, Buffer *out) {
         use_doh = true;
         net_close();
         free(out->data);
-        return download(url, referer, limit, out);
+        return fetch_bytes(url, referer, limit, out, sink, ctx);
     }
 #endif
     long status = 0;
@@ -165,13 +190,13 @@ bool download(const char *url, const char *referer, size_t limit, Buffer *out) {
 }
 
 bool artwork(const char *url, uint32_t *pixels) {
-    const char *local = SITE "/img/", *cdn = "https://cdn.jsdelivr.net/gh/Anime-Sama/IMG@img/";
-    if (strncmp(url, local, strlen(local)) && strncmp(url, cdn, strlen(cdn)))
+    const char *cdn = "https://cdn.jsdelivr.net/gh/Anime-Sama/IMG@img/";
+    if (!site_image(url) && strncmp(url, cdn, strlen(cdn)))
         return false;
     Buffer b;
     if (!download(url, NULL, 5 * 1024 * 1024, &b))
         return false;
-#if defined(__3DS__) || defined(__XSDK__)
+#ifdef USE_AVCODEC
     bool ok = decode_cover(&b, pixels);
 #else
     WebPDecoderConfig config;
@@ -198,4 +223,13 @@ bool artwork(const char *url, uint32_t *pixels) {
 #endif
     free(b.data);
     return ok;
+}
+
+bool download(const char *url, const char *referer, size_t limit, Buffer *out) {
+    return fetch_bytes(url, referer, limit, out, NULL, NULL);
+}
+
+bool download_into(const char *url, ChunkSink sink, void *ctx) {
+    Buffer out;
+    return sink && fetch_bytes(url, NULL, SEGMENT_LIMIT, &out, sink, ctx);
 }

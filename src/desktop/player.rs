@@ -1,3 +1,4 @@
+mod hud;
 use super::video::Video;
 use super::*;
 use anime_sama::skip::{AutoSkip, Episode};
@@ -15,6 +16,7 @@ struct Selection {
     episodes: Load<Arc<Episodes>>,
     index: usize,
     preferred_episode: Option<String>,
+    offline_index: Option<usize>,
 }
 
 enum Playback {
@@ -58,6 +60,8 @@ pub struct Player {
     pub library: library::Library,
     pub quick: bool,
     saved_at: Option<Instant>,
+    pub downloads: downloads::Downloads,
+    local: bool,
 }
 
 impl Player {
@@ -76,6 +80,8 @@ impl Player {
             library: library::Library::open(),
             quick: false,
             saved_at: None,
+            downloads: downloads::Downloads::new(),
+            local: false,
         }
     }
 
@@ -85,6 +91,7 @@ impl Player {
     pub fn reset(&mut self) {
         self.quick = false;
         self.selection = None;
+        self.local = false;
     }
     pub fn release_frame(&mut self) {
         if let Ok(engine) = &mut self.engine {
@@ -99,9 +106,76 @@ impl Player {
             season,
             language,
             episodes,
+            offline_index: None,
             index: 0,
             preferred_episode: None,
         });
+    }
+
+    pub fn downloads_page(&mut self, ui: &mut Ui, client: &Client) {
+        let Some(item) = self.downloads.show(ui, client) else {
+            return;
+        };
+        self.open_local(ui, item);
+    }
+
+    pub(super) fn open_local(&mut self, ui: &Ui, item: anime_sama::offline::Item) {
+        let Ok(season) = item.season() else { return };
+        let Some(path) = self.downloads.local(&season, item.index, &item.episode) else {
+            return;
+        };
+        let resume = self
+            .library
+            .history
+            .iter()
+            .find(|e| e.season.path() == item.path && e.episode == item.episode)
+            .map_or(0., |e| e.resume());
+        let slug = item.path.split('/').nth(2).unwrap_or_default().into();
+        self.title = Some(Title {
+            name: item.name,
+            slug,
+            image: None,
+            formats: vec![],
+            genres: vec![],
+            languages: vec![],
+            release: None,
+            release_url: None,
+        });
+        let eps = Episodes::local(vec![item.episode], &season);
+        self.selection = Some(Selection {
+            season: 0,
+            language: season,
+            episodes: Load::Ready(Arc::new(eps)),
+            offline_index: Some(item.index),
+            index: 0,
+            preferred_episode: None,
+        });
+        self.open_file(ui.ctx(), path, resume);
+    }
+
+    fn open_file(&mut self, ctx: &Context, path: std::path::PathBuf, resume: f64) {
+        self.attempts.clear();
+        self.current = None;
+        self.local = true;
+        self.saved_at = None;
+        self.credits = AutoSkip::default();
+        self.controls = Controls {
+            position: resume,
+            ..Controls::default()
+        };
+        match &mut self.engine {
+            Ok(engine) => {
+                engine.stop();
+                self.playback = Some(
+                    match engine.load(&path.to_string_lossy(), false, resume, false) {
+                        Ok(()) => Playback::Playing(Instant::now()),
+                        Err(e) => Playback::Failed(e.to_string()),
+                    },
+                );
+            }
+            Err(e) => self.library.error = Some(e.clone()),
+        }
+        ctx.request_repaint();
     }
 
     fn play(&mut self, ctx: &Context, client: &Client, index: usize, resume: f64) {
@@ -113,6 +187,7 @@ impl Player {
             return;
         }
         s.index = index;
+        self.local = false;
         let settings = ctx.data(|d| {
             d.get_temp::<Settings>(Id::new("preferences"))
                 .unwrap_or_default()
@@ -169,7 +244,7 @@ impl Player {
                     .iter()
                     .find(|e| e.title.slug == item.slug && !e.episode.starts_with("Chapitre "))
             {
-                selected.release_url = Some(last.season.clone());
+                selected.release_url = Some(last.current_season());
                 selected.release = Some(format!("Épisode {}", last.episode));
             }
             let item = &selected;
@@ -282,6 +357,7 @@ impl Player {
                                     i,
                                     format!("{} {label}", tr(ui, "Épisode", "Episode")),
                                 );
+                                self.downloads.episode_bar(ui, &s.language, i);
                             }
                         });
                 });
@@ -382,6 +458,19 @@ impl Player {
                 } else {
                     ui.horizontal(controls);
                 }
+                ui.horizontal_wrapped(|ui| {
+                    self.downloads.button(
+                        ui,
+                        client,
+                        &s.language,
+                        &item.name,
+                        Some(s.index),
+                        self.quality,
+                    );
+                    self.downloads
+                        .button(ui, client, &s.language, &item.name, None, self.quality);
+                });
+                self.downloads.status(ui);
             } else {
                 ui.label(tr(
                     ui,
@@ -434,7 +523,7 @@ impl Player {
             seconds: self.controls.position,
             duration: self.controls.duration,
             finished: self.controls.ended,
-            index: Some(s.index),
+            index: Some(s.offline_index.unwrap_or(s.index)),
             time: anime_sama::history::now(),
             kind: s.language.label.clone(),
         };
@@ -457,14 +546,28 @@ impl Player {
             return;
         };
         let index = s.index;
-        let mut back = ui.input(|i| i.key_pressed(Key::Escape));
+        let mut back = false;
+        if ui.input(|i| i.key_pressed(Key::Escape)) {
+            if self.controls.panel.take().is_none() {
+                if ui.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+                    ui.ctx()
+                        .send_viewport_cmd(ViewportCommand::Fullscreen(false));
+                } else {
+                    back = true;
+                }
+            }
+        }
         let mut go = None;
         let was_paused = self.controls.paused;
         let was_ended = self.controls.ended;
         let Ok(engine) = &mut self.engine else { return };
-        let Some((host, quality)) = self.current else {
-            return;
+        let (host, quality) = self.current.unwrap_or((Host::Vidmoly, Quality::Hd));
+        let cached = if self.local {
+            None
+        } else {
+            self.downloads.local(&s.language, index, &eps.labels[index])
         };
+        let mut open_local = false;
         let eco = quality != Quality::Hd;
         let screen = ui.max_rect();
         if let Some(Playback::Resolving(request)) = &mut self.playback {
@@ -508,7 +611,15 @@ impl Player {
                 engine.stop();
                 self.playback = Some(Playback::Failed(e));
             } else {
-                if self.attempts.is_empty() && self.controls.stalled() {
+                if cached.is_some() && self.controls.stalled() {
+                    let rect = Rect::from_center_size(screen.center(), vec2(300., 46.));
+                    open_local = ui
+                        .place(
+                            rect,
+                            Button::new(tr(ui, "Continuer hors ligne", "Continue offline")),
+                        )
+                        .clicked();
+                } else if self.attempts.is_empty() && self.controls.stalled() {
                     let center = screen.center();
                     let retry = Rect::from_center_size(center, vec2(216., 46.));
                     let mut overlay = ui.new_child(UiBuilder::new().max_rect(retry));
@@ -530,61 +641,57 @@ impl Player {
                 {
                     message(ui, tr(ui, "Mise en mémoire tampon…", "Buffering…"));
                 }
-                self.controls.bar(ui, engine.mpv());
+                let action = self.controls.overlay(ui, eps, index, cached.is_some());
+                if action.offline {
+                    open_local = true;
+                }
+                if action.episode.is_some() {
+                    go = action.episode;
+                }
+                self.controls.apply(ui, engine.mpv(), action);
             }
         }
-        if self.controls.visible() || !matches!(self.playback, Some(Playback::Playing(_))) {
-            Frame::NONE
-                .fill(Color32::from_black_alpha(205))
-                .inner_margin(Margin::symmetric(16, 10))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        back |= ui.button(tr(ui, "‹   Retour", "‹   Back")).clicked();
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui
-                                .add_enabled(
-                                    eps.available(index + 1),
-                                    Button::new(tr(ui, "Suivant  ›", "Next  ›")),
-                                )
-                                .clicked()
-                            {
-                                go = Some(index + 1);
-                            }
-                            if ui
-                                .add_enabled(
-                                    index > 0 && eps.available(index - 1),
-                                    Button::new(tr(ui, "‹  Précédent", "‹  Previous")),
-                                )
-                                .clicked()
-                            {
-                                go = Some(index - 1);
-                            }
-                            ui.add(
-                                Label::new(
-                                    RichText::new(format!(
-                                        "{}    /    {} {}    /    {} · {}",
-                                        self.title.as_ref().map_or("", |t| t.name.as_str()),
-                                        tr(ui, "Épisode", "Episode"),
-                                        eps.labels[index],
-                                        host.name(),
-                                        quality_name(ui, quality)
-                                    ))
-                                    .color(Color32::WHITE)
-                                    .font(view::bold(16.)),
-                                )
-                                .truncate(),
-                            );
-                        });
-                    });
-                });
+        let playing = matches!(self.playback, Some(Playback::Playing(_)));
+        if !playing || self.controls.opacity > 0. {
+            let mut top = ui.new_child(UiBuilder::new().max_rect(screen));
+            if playing {
+                top.set_opacity(self.controls.opacity);
+            }
+            let source = if self.local {
+                tr(ui, "Hors ligne", "Offline").to_string()
+            } else {
+                format!("{}   ·   {}", host.name(), quality_name(ui, quality))
+            };
+            let name = self.title.as_ref().map_or("", |t| t.name.as_str());
+            let can_download = !self.local && self.title.is_some() && cached.is_none();
+            let header = hud::header(
+                &mut top,
+                name,
+                &eps.labels[index],
+                &source,
+                can_download,
+                self.downloads.can_start(),
+            );
+            back |= header.back;
+            if header.download {
+                self.downloads
+                    .start(&top, client, &s.language, name, Some(index), quality);
+                self.controls
+                    .notice(self.downloads.status_text().to_owned());
+            }
         }
-        if self.attempts.is_empty()
+        if (self.attempts.is_empty() || cached.is_some())
             && let Some(Playback::Failed(reason)) = &self.playback
         {
             ui.add_space(60.);
             ui.vertical_centered(|ui| {
                 ui.colored_label(Color32::WHITE, reason);
-                if ui.button(tr(ui, "Réessayer", "Retry")).clicked() {
+                if cached.is_some() {
+                    open_local = ui
+                        .button(tr(ui, "Continuer hors ligne", "Continue offline"))
+                        .clicked();
+                }
+                if !self.local && ui.button(tr(ui, "Réessayer", "Retry")).clicked() {
                     go = Some(index);
                 }
                 if ui
@@ -600,9 +707,11 @@ impl Player {
         if ended && prefs(ui).autoplay && go.is_none() && eps.available(index + 1) {
             go = Some(index + 1);
         }
-        let fallback = !self.attempts.is_empty()
+        let fallback = cached.is_none()
+            && !self.attempts.is_empty()
             && (matches!(self.playback, Some(Playback::Failed(_))) || self.controls.stalled());
         if back
+            || open_local
             || go.is_some()
             || fallback
             || ended
@@ -616,6 +725,8 @@ impl Player {
         }
         if back {
             self.leave(ui.ctx());
+        } else if open_local && let Some(path) = cached {
+            self.open_file(ui.ctx(), path, self.controls.position);
         } else if let Some(i) = go {
             let resume = if i == index {
                 self.controls.position
@@ -660,11 +771,23 @@ struct Controls {
     volume: f64,
     dragging: Option<f64>,
     stats: Option<String>,
+    panel: Option<hud::Panel>,
+    menu_open: bool,
+    speed: f64,
+    buffered: f64,
+    opacity: f32,
+    toast: Option<(Instant, String)>,
+    pending_click: Option<Instant>,
+    remaining: bool,
 }
 
 pub(super) fn timestamp(seconds: f64) -> String {
     let n = seconds as u64;
-    format!("{:02}:{:02}", n / 60, n % 60)
+    if n >= 3600 {
+        format!("{}:{:02}:{:02}", n / 3600, n / 60 % 60, n % 60)
+    } else {
+        format!("{:02}:{:02}", n / 60, n % 60)
+    }
 }
 
 impl Controls {
@@ -682,6 +805,8 @@ impl Controls {
         !self.started
             || self.buffering
             || self.paused
+            || self.panel.is_some()
+            || self.ended
             || self.dragging.is_some()
             || self
                 .activity
@@ -731,6 +856,11 @@ impl Controls {
                 self.last_progress = Some(Instant::now());
             }
             if self.visible() {
+                self.speed = mpv.get_property("speed").unwrap_or(1.);
+                self.buffered = mpv
+                    .get_property::<f64>("demuxer-cache-duration")
+                    .unwrap_or_default()
+                    .max(0.);
                 self.volume = mpv.get_property("volume").unwrap_or(100.);
                 self.muted = mpv.get_property("mute").unwrap_or(false);
             }
@@ -761,111 +891,6 @@ impl Controls {
         if !self.started || !self.paused {
             // Also wake on a stalled connection, where no video frame arrives.
             ui.ctx().request_repaint_after(Duration::from_millis(300));
-        }
-    }
-
-    fn bar(&mut self, ui: &mut Ui, mpv: &libmpv2::Mpv) {
-        let rect = ui.max_rect();
-        let pressed = |k| ui.input(|i| i.key_pressed(k));
-        let mut toggle = pressed(Key::Space) || pressed(Key::K);
-        let mut mute = pressed(Key::M);
-        let mut fullscreen = pressed(Key::F);
-        let mut info = pressed(Key::I);
-        let mut volume = self.volume;
-        if pressed(Key::ArrowUp) {
-            volume += 5.;
-        }
-        if pressed(Key::ArrowDown) {
-            volume -= 5.;
-        }
-        let seek = i32::from(pressed(Key::ArrowRight)) - i32::from(pressed(Key::ArrowLeft));
-        if seek != 0 {
-            self.last_progress = Some(Instant::now());
-            let _ = mpv.command("seek", &[&(seek * 10).to_string(), "relative"]);
-        }
-        if let Some(stats) = &self.stats {
-            ui.painter().text(
-                rect.left_top() + vec2(20., 77.),
-                Align2::LEFT_CENTER,
-                stats,
-                view::bold(15.),
-                Color32::WHITE,
-            );
-        }
-        if self.visible() {
-            let area = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 62.), rect.max);
-            let mut bar = ui.new_child(UiBuilder::new().max_rect(area));
-            bar.scope(|ui| {
-                Frame::NONE
-                    .fill(Color32::from_black_alpha(210))
-                    .inner_margin(12)
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            toggle |= ui
-                                .button(if self.paused {
-                                    tr(ui, "Lecture", "Play")
-                                } else {
-                                    "Pause"
-                                })
-                                .clicked();
-                            mute |= ui
-                                .button(if self.muted {
-                                    tr(ui, "Muet", "Muted")
-                                } else {
-                                    tr(ui, "Son", "Sound")
-                                })
-                                .clicked();
-                            ui.spacing_mut().slider_width = 64.;
-                            ui.add(Slider::new(&mut volume, 0.0..=100.0).show_value(false));
-                            let mut pos = self.dragging.unwrap_or(self.position);
-                            ui.colored_label(Color32::WHITE, timestamp(pos));
-                            ui.spacing_mut().slider_width = (ui.available_width() - 250.).max(40.);
-                            let slider = ui.add_enabled(
-                                self.duration > 0.,
-                                Slider::new(&mut pos, 0.0..=self.duration).show_value(false),
-                            );
-                            if slider.dragged() {
-                                self.dragging = Some(pos);
-                            }
-                            if slider.drag_stopped() || (slider.changed() && !slider.dragged()) {
-                                self.dragging = None;
-                                self.last_progress = Some(Instant::now());
-                                let _ = mpv.set_property("time-pos", pos);
-                            }
-                            ui.colored_label(Color32::WHITE, timestamp(self.duration));
-                            info |= ui.button(tr(ui, "Infos", "Info")).clicked();
-                            fullscreen |= ui.button(tr(ui, "Plein écran", "Fullscreen")).clicked();
-                        });
-                    });
-            });
-        } else {
-            ui.ctx().set_cursor_icon(CursorIcon::None);
-        }
-        if toggle {
-            if mpv.get_property::<bool>("eof-reached").unwrap_or(false) {
-                let _ = mpv.set_property("time-pos", 0.0_f64);
-            }
-            self.paused = !self.paused;
-            self.last_progress = Some(Instant::now());
-            let _ = mpv.set_property("pause", self.paused);
-        }
-        if mute {
-            self.muted = !self.muted;
-            let _ = mpv.set_property("mute", self.muted);
-        }
-        if volume != self.volume {
-            self.volume = volume.clamp(0., 100.);
-            let _ = mpv.set_property("volume", self.volume);
-        }
-        if fullscreen {
-            let full = ui.input(|i| i.viewport().fullscreen.unwrap_or(false));
-            ui.ctx()
-                .send_viewport_cmd(ViewportCommand::Fullscreen(!full));
-        }
-        if info {
-            self.stats = self.stats.is_none().then(String::new);
-            self.sampled = None;
-            ui.ctx().request_repaint();
         }
     }
 }

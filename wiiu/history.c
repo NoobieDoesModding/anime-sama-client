@@ -81,7 +81,7 @@ static bool decode(json_t *root) {
         row.number = (int)json_integer_value(num);
         copy_text(row.title, sizeof row.title, fields[0], fields[0] + strlen(fields[0]));
         if (strlen(fields[2]) < sizeof row.image &&
-            (!strncmp(fields[2], SITE "/img/", strlen(SITE "/img/")) ||
+            (site_image(fields[2]) ||
              !strncmp(fields[2], "https://cdn.jsdelivr.net/gh/Anime-Sama/IMG@img/",
                       strlen("https://cdn.jsdelivr.net/gh/Anime-Sama/IMG@img/"))))
             strcpy(row.image, fields[2]);
@@ -199,10 +199,30 @@ void history_record(const Row *episode, const Row *series, const Row *season) {
     writable = save();
 }
 
+// Local index titles end in " / Ép. N". Extract the series without
+// depending on the (possibly empty) catalogue navigation stack.
+void history_local(const Row *local) {
+    if (local->kind != LOCAL || !valid_path(local->path, 3))
+        return;
+    Row episode = *local;
+    episode.kind = EPISODE;
+    Row season = {0};
+    const char *start = strchr(local->path, '/') + 1;
+    const char *end = strchr(start, '/');
+    copy_text(season.title, sizeof season.title, start, end);
+    char *suffix = strstr(episode.title, " / Ép. ");
+    if (suffix)
+        *suffix = 0;
+    history_record(&episode, &episode, &season);
+}
+
 Row history_link(void) {
     Row link = {.kind = HISTORY, .title = "Historique"};
     snprintf(link.detail, sizeof link.detail, "%d épisode%s%s", count, count == 1 ? "" : "s",
              writable ? "" : " / En mémoire uniquement");
+    if (count && writable)
+        snprintf(link.detail, sizeof link.detail, "%d ép. / %.72s / %.28s",
+                 count, rows[0].title, info[0].episode);
     return link;
 }
 

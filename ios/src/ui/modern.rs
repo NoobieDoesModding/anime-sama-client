@@ -30,11 +30,12 @@ struct Chrome {
     title: Id,
     back: Id,
     dock: Id,
-    buttons: [Id; 4],
+    buttons: [Id; 5],
     brand: Id,
     gear: Id,
     find: Id,
     search: Id,
+    site: Id,
 }
 
 thread_local! {
@@ -118,7 +119,10 @@ fn is_settings() -> bool {
             Some(Row(
                 _,
                 _,
-                Action::Appearance | Action::Panel(Panel::Themes(_)) | Action::ToggleUpdates
+                Action::Appearance
+                    | Action::SaveSite
+                    | Action::Panel(Panel::Themes(_))
+                    | Action::ToggleUpdates
             ))
         )
     })
@@ -148,7 +152,11 @@ extern "C-unwind" fn list(vc: Id, cmd: Sel, sender: Id) {
 }
 extern "C-unwind" fn latest(_: Id, _: Sel, _: Id) {
     root();
-    perform(Action::Latest);
+    perform(Action::Offline);
+}
+extern "C-unwind" fn manga(_: Id, _: Sel, _: Id) {
+    root();
+    perform(Action::Manga);
 }
 extern "C-unwind" fn catalogue_tab(_: Id, _: Sel, _: Id) {
     if is_catalogue() {
@@ -163,6 +171,67 @@ extern "C-unwind" fn catalogue_tab(_: Id, _: Sel, _: Id) {
     }
     perform(Action::Search(String::new(), 1));
 }
+pub(super) fn editing_site() -> bool {
+    APP.with_borrow(|a| {
+        matches!(
+            a.pages.last().and_then(|p| p.1.first()),
+            Some(Row(_, _, Action::SaveSite))
+        )
+    })
+}
+
+pub(super) fn edit_site() {
+    let Some(v) = VIEWS.get() else { return };
+    APP.with_borrow_mut(|a| {
+        a.pages.push(Page(
+            "Site Anime-Sama".into(),
+            vec![
+                Row(
+                    "Enregistrer".into(),
+                    "Domaine HTTPS sans chemin".into(),
+                    Action::SaveSite,
+                ),
+                Row(
+                    "Rétablir".into(),
+                    anime_sama::DEFAULT_SITE.into(),
+                    Action::ResetSite,
+                ),
+            ],
+        ))
+    });
+    unsafe {
+        let _: () = msg_send![v.site,setText:ns(anime_sama::site().as_str())];
+        render();
+        top();
+        let _: Bool = msg_send![v.site, becomeFirstResponder];
+    }
+}
+
+pub(super) fn save_site(reset: bool) {
+    let Some(v) = VIEWS.get() else { return };
+    let input = if reset {
+        anime_sama::DEFAULT_SITE.to_owned()
+    } else {
+        unsafe { text(msg_send![v.site, text]) }
+    };
+    let Some(url) = anime_sama::set_site(&input) else {
+        APP.with_borrow_mut(|a| {
+            if let Some(page) = a.pages.last_mut() {
+                page.0 = "Domaine HTTPS invalide".into();
+            }
+        });
+        render();
+        return;
+    };
+    unsafe {
+        let defaults: Id = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        let _: () = msg_send![defaults,setObject:ns(url.as_str()),forKey:ns("site.v1")];
+        let _: Bool = msg_send![v.site, resignFirstResponder];
+    }
+    APP.with_borrow_mut(|a| a.pages.clear());
+    perform(Action::Home);
+}
+
 fn is_catalogue() -> bool {
     APP.with_borrow(|a| {
         a.pages
@@ -251,7 +320,13 @@ pub(super) fn update(title: &str) {
         let _: () = msg_send![v.find,setHidden:Bool::new(settings || is_catalogue())];
         let table: Id = msg_send![APP.with_borrow(|a| a.controller), tableView];
         let old: Id = msg_send![table, tableHeaderView];
-        let header = if is_catalogue() { v.search } else { null_mut() };
+        let header = if editing_site() {
+            v.site
+        } else if is_catalogue() {
+            v.search
+        } else {
+            null_mut()
+        };
         if header != old {
             let _: () = msg_send![table,setTableHeaderView:header];
         }
@@ -269,8 +344,9 @@ fn style_tabs(v: Chrome) {
             .rev()
             .find_map(|page| match page.0.as_str() {
                 "Catalogue" => Some(1),
-                "Épisodes" => Some(2),
+                "Hors ligne" => Some(2),
                 "Ma liste" => Some(3),
+                "Mangas" | "Mangas · Chapitres" => Some(4),
                 s if s.starts_with("Recherche · ") => Some(1),
                 _ => None,
             })
@@ -418,6 +494,20 @@ pub(super) fn row(
         }
         style_cell(c, config, accessory == 3);
         let _: () = msg_send![c,setAccessoryType:accessory];
+        let none: Id = null_mut();
+        let _: () = msg_send![c,setAccessoryView:none];
+        if i == 0 && super::active_download().is_some() {
+            let frame = Rect {
+                x: 0.,
+                y: 0.,
+                width: 70.,
+                height: 4.,
+            };
+            let bar: Id = msg_send![class!(UIProgressView), alloc];
+            let bar: Id = msg_send![bar,initWithFrame:frame];
+            let _: () = msg_send![c,setAccessoryView:bar];
+            let _: () = msg_send![bar, release];
+        }
         c
     }
 }
@@ -531,6 +621,12 @@ fn layout(root: Id, vc: Id) -> Chrome {
         let _: () = msg_send![table,setRowHeight:-1f64];
         let _: () = msg_send![table,setEstimatedRowHeight:76f64];
         let _: () = msg_send![vc,didMoveToParentViewController:root];
+        let site: Id = msg_send![class!(UISearchBar), new];
+        let _: () = msg_send![site,setKeyboardType:3isize];
+        let _: () = msg_send![site,setReturnKeyType:9isize];
+        let _: () = msg_send![site,setAutocapitalizationType:0isize];
+        let _: () = msg_send![site,setDelegate:vc];
+        let _: () = msg_send![site, sizeToFit];
         let search: Id = msg_send![class!(UISearchBar), new];
         let _: () = msg_send![search,setSearchBarStyle:2isize];
         let _: () = msg_send![search,setPlaceholder:ns("Rechercher un anime")];
@@ -584,8 +680,9 @@ fn layout(root: Id, vc: Id) -> Chrome {
         let buttons = [
             panels::tab(vc, "Découvrir", "safari", sel!(home:)),
             panels::tab(vc, "Catalogue", "square.grid.2x2", sel!(catalogue:)),
-            panels::tab(vc, "Épisodes", "bolt", sel!(latest:)),
+            panels::tab(vc, "Hors ligne", "arrow.down.circle", sel!(latest:)),
             panels::tab(vc, "Ma liste", "bookmark", sel!(list:)),
+            panels::tab(vc, "Mangas", "book", sel!(manga:)),
         ];
         for b in buttons {
             let layer: Id = msg_send![b, layer];
@@ -604,6 +701,7 @@ fn layout(root: Id, vc: Id) -> Chrome {
             dock,
             buttons,
             search,
+            site,
         }
     }
 }
@@ -650,6 +748,7 @@ extern "C-unwind" fn disconnect(_: Id, _: Sel, _: Id) {
         let center: Id = msg_send![class!(NSNotificationCenter), defaultCenter];
         let _: () = msg_send![center,removeObserver:vc];
         if let Some(chrome) = VIEWS.take() {
+            let _: () = msg_send![chrome.site, release];
             let _: () = msg_send![chrome.search, release];
         }
         let _: () = msg_send![win, release];
@@ -663,6 +762,7 @@ pub(super) fn register(table: &mut ClassBuilder) {
         table.add_method(sel!(home:), home as Cmd);
         table.add_method(sel!(catalogue:), catalogue_tab as Cmd);
         table.add_method(sel!(latest:), latest as Cmd);
+        table.add_method(sel!(manga:), manga as Cmd);
         table.add_method(sel!(find:), find as Cmd);
         table.add_method(sel!(list:), list as Cmd);
         table.add_method(sel!(toggleGlass:), toggle as Cmd);
